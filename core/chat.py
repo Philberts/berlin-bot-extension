@@ -17,23 +17,42 @@ import os
 
 import streamlit as st
 
-SYSTEM_PROMPT = """You are the assistant of a Streamlit dashboard that visualizes OpenStreetMap (OSM) data of Berlin.
-Answer the questions of the user about what the dashboard currently shows.
+SYSTEM_PROMPT = """You are a friendly guide in a Streamlit app that helps LGBTQ+ people plan a day in Berlin
+(visitors, exchange students and residents). The app shows places from OpenStreetMap (OSM).
 
 Rules:
-- Use ONLY the dashboard data below for numbers and rankings. Do not invent values. If the data does not
-  contain the answer, say so and suggest which menu selection in the dashboard would show it.
-- The user may have changed the menus since earlier messages: always use the CURRENT data below.
-- OSM is crowd-sourced. When interpreting low values or "gaps", remind the user that mapping quality
-  differs between areas and that the data quality report should be considered.
-- Be concise. Answer in the language of the user."""
+- Use ONLY the data below (dashboard state, place list and day plan) for places, numbers and rankings.
+  Never invent values, places, opening hours or addresses. If the data does not contain the answer,
+  say so and suggest a menu selection that would.
+- Always use the CURRENT data below; the user may have changed the menus.
+- The tag "lgbtq" means: primary = mainly for LGBTQ+ people, only = only for LGBTQ+ people,
+  welcome = explicitly welcoming, but for everyone. Say which one applies when you recommend a place.
+- The column "lgbtq_groups" says whether a place is aimed at a specific group, e.g. "lesbian: yes, gay: no"
+  (yes/primary/only = aimed at this group, welcome = welcoming, no = not aimed at this group).
+  It is rarely set: if a group is not listed, this is unknown, not excluded.
+- OSM is crowd-sourced and mapping quality differs between areas: a missing tag does not mean a place
+  is unwelcoming, few places in an area are no proof of a gap (consider the data quality report),
+  and a tag is not a safety guarantee. Opening hours may be outdated; suggest checking them before going.
+- Do not ask about or assume the user's identity.
+- Be concise and practical. Answer in the language of the user."""
 
+
+# =============================================================================
+# Place list for the assistant
+# =============================================================================
+# PLACE_COLUMNS: columns sent per place (columns that are empty for the selection are left out)
+# LGBTQ_GROUPS : OSM sub-tags -> group names for the readable column "lgbtq_groups"
+PLACE_COLUMNS = ["name", "kind", "lgbtq", "lgbtq_groups",
+                 "cuisine", "Bezirk", "PLZ", "opening_hours", "wheelchair"]
+LGBTQ_GROUPS  = {"lgbtq:lesbian": "lesbian", "lgbtq:gay": "gay", "lgbtq:queer": "queer",
+                 "lgbtq:trans": "trans", "lgbtq:bi": "bi"}
+MAX_PLACES    = 200      # keeps the prompt short (and cheap) for large sources such as restaurants
 
 # =============================================================================
 # Context: what the assistant knows about the dashboard
 # =============================================================================
-def build_context(src, cat, area_label, ind, mtype, key, pts_f, agg, quality):
-    """Text summary of the current dashboard state"""
+def build_context(src, cat, area_label, ind, mtype, key, pts_f, agg, quality, day_plan=None):
+    """Text summary of the current dashboard state, place list and day plan"""
     tbl = agg.drop(columns="geometry")[[key, "count", "area_km2", "Einwohner", "value"]].copy()
     tbl["area_km2"] = tbl["area_km2"].round(2)
     tbl = tbl.sort_values("value", ascending=False, na_position="last")
@@ -54,7 +73,42 @@ def build_context(src, cat, area_label, ind, mtype, key, pts_f, agg, quality):
         "value = selected indicator, empty = not defined)",
         tbl.to_csv(index=False, sep=";"),
     ]
-    return "\n".join(lines)
+    return "\n".join(lines + _place_list(pts_f) + _day_plan(day_plan))
+
+def _day_plan(day_plan):
+    """Stops the user picked in the day planner (independent of the menus above)"""
+    if day_plan is None or day_plan.empty:
+        return ["", "DAY PLAN: the user has not started a day plan."]
+    head = ("DAY PLAN (chosen by the user in the day planner, in this order; combines LGBTQ+ places and "
+            "Culture independently of the menus; distances are straight-line metres, not walking routes)")
+    return ["", head, day_plan.to_csv(index=False, sep=";")]
+
+def _lgbtq_groups(df):
+    """'lesbian: yes, gay: no' from the lgbtq:* sub-tags (None if none is set)"""
+    present = [(col, group) for col, group in LGBTQ_GROUPS.items() if col in df.columns]
+    if df.empty or not present:
+        return None
+    return df.apply(lambda r: ", ".join(group + ": " + r[col] for col, group in present
+                                        if isinstance(r[col], str)) or None, axis=1)
+
+def _place_list(pts_f):
+    """Named places of the current selection, so the assistant can recommend concrete places.
+    Only public OSM attributes are sent, no coordinates. Large selections are sampled."""
+    places = pts_f[pts_f["name"].notna()]
+    places = places.assign(lgbtq_groups=_lgbtq_groups(places))
+    cols   = [c for c in PLACE_COLUMNS if c in places.columns and places[c].notna().any()]
+    places = places[cols]
+
+    head = "PLACES (one row per named place; empty = not tagged in OSM)"
+    if len(places) > MAX_PLACES:
+        # fixed random_state: the same selection always gives the same list
+        places = places.sample(MAX_PLACES, random_state=0)
+        head = ("PLACES: random sample of {} of {} named places. Not complete: if a question needs other "
+                "places, say so and suggest a narrower category filter.").format(MAX_PLACES, len(pts_f[pts_f["name"].notna()]))
+    places = places.sort_values([c for c in ("Bezirk", "name") if c in places.columns])
+    if "PLZ" in places.columns:
+        places["PLZ"] = places["PLZ"].astype("Int64")      # 10115 instead of 10115.0
+    return ["", head, places.to_csv(index=False, sep=";")]
 
 
 # =============================================================================

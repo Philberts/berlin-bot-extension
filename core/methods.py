@@ -79,6 +79,17 @@ def day_planner_distance(places, from_id, to_id):
     return projected.loc[from_id, "geometry"].distance(projected.loc[to_id, "geometry"])
 
 
+def day_plan_table(places, plan_ids):
+    """The stops of the day plan as a table (for the chat assistant)."""
+    rows = places.set_index("place_id").loc[plan_ids]
+    cols = [c for c in ("name", "kind", "lgbtq", "source", "opening_hours", "wheelchair") if c in rows.columns]
+    plan = rows[cols].reset_index(drop=True)
+    plan.insert(0, "stop", range(1, len(plan) + 1))
+    plan["distance_from_previous_m"] = [pd.NA] + [round(day_planner_distance(places, a, b))
+                                                  for a, b in zip(plan_ids, plan_ids[1:])]
+    return plan
+
+
 @ht.timer
 def preprop_resid(dfr):
     """Preprocessing plz_einwohner.csv: only PLZ and residents, only Berlin range"""
@@ -254,7 +265,8 @@ def _download_date(pdict, label):
 
 
 def render_day_planner(pdict):
-    """Render a simple nearest-neighbour day planner for LGBTQ+ and cultural venues."""
+    """Render a simple nearest-neighbour day planner for LGBTQ+ and cultural venues.
+    Returns the current plan as a table (day_plan_table), or None if the planner is not available."""
     st.subheader("Plan your day")
     required = ("LGBTQ+ places", "Culture")
     missing = [pdict["sources"][label]["file"] for label in required
@@ -262,12 +274,12 @@ def render_day_planner(pdict):
     if missing:
         st.info("The day planner needs these datasets: " + ", ".join(missing)
                 + ". Download them with `python download_osm.py`.")
-        return
+        return None
 
     places = load_day_planner_places(pdict)
     if places.empty:
         st.info("No places with coordinates are available for the day planner.")
-        return
+        return None
 
     ids = places["place_id"].tolist()
     labels = places.set_index("place_id")["place_label"].to_dict()
@@ -291,7 +303,7 @@ def render_day_planner(pdict):
     nearby = nearest_day_planner_places(places, current_id, visited)
     if nearby.empty:
         st.success("You have added every available place to your plan.")
-        return
+        return day_plan_table(places, visited)
 
     st.caption("Choose from the five closest places to your current stop (straight-line distance).")
     next_id = st.selectbox(
@@ -306,6 +318,9 @@ def render_day_planner(pdict):
         stop_ids.append(next_id)
     if reset_col.button("Start over", key="day_plan_reset"):
         st.session_state["day_plan_stop_ids"] = []
+
+    # read the plan again AFTER the buttons, so the chat already knows a stop that was just added
+    return day_plan_table(places, [start_id] + st.session_state["day_plan_stop_ids"])
 
 
 @ht.timer
@@ -352,7 +367,7 @@ def make_streamlit_app(pdict, df_residents):
         unsafe_allow_html=True,
     )
     st.title("OpenStreetMap Berlin: Places and Supply")
-    render_day_planner(pdict)
+    day_plan = render_day_planner(pdict)
 
     # ---- Menu 1: data source ------------------------------------------------
     visible = [k for k, v in pdict["sources"].items() if v.get("show", True)]
@@ -418,5 +433,5 @@ def make_streamlit_app(pdict, df_residents):
 
     # ---- Chat assistant (LLM) - provided, see core/chat.py -------------------
     # Needs the variables src, cat, area_label, ind, mtype, key, pts_f, agg, quality from your code above.
-    ctx = chat.build_context(src, cat, area_label, ind, mtype, key, pts_f, agg, quality)
+    ctx = chat.build_context(src, cat, area_label, ind, mtype, key, pts_f, agg, quality, day_plan)
     chat.render_chat(ctx, pdict)
