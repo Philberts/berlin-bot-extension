@@ -28,10 +28,11 @@ map and lets you combine your interests into a complete plan for your day.
 # What we changed and why
 1. **Added LGBTQ+ places as a data source.** We query OpenStreetMap for LGBTQ+-related tags and keep the tag details and a place category, so users can find places beyond the bars and clubs usually featured in short lists.
 2. **Added a Culture data source.** It combines theatres, arts centres, cinemas, museums and galleries, making it easier to include cultural activities when planning a day.
-3. **Simplified the data-source menu for this use case.** Playgrounds and charging stations remain in the project but are hidden from the menu, keeping the visible choices more focused on places relevant to the Queer Berlin map.
-4. **Applied a subtle pink visual theme.** A light rose-white background, matching sidebar and soft metric cards improve visual consistency and make the Queer Berlin interface feel welcoming without distracting from the map or data.
-5. **Made Point map (clusters) the default map view.** The Streamlit app now opens with clustered individual points instead of choropleth areas or a heatmap, highlighting the location of each relevant place immediately.
+3. **Simplified the data-source menu for this use case.** Playgrounds and charging stations are hidden, as they are irrelevant for this use case.
+4. **Applied a subtle pink visual theme.** A light, consistent look that feels welcoming without distracting from the map.
+5. **Made Point map (clusters) the default map view.** Users see individual places immediately, which matters more for planning a day than area averages.
 6. **Added a slim day planner.** Users choose a starting LGBTQ+ or cultural venue and add stops from the five closest unvisited places, recalculated from the latest stop. The itinerary is kept in the current app session and can be restarted.
+7. **Turned the chatbot into a day-planning guide.** The prompt explains the `lgbtq` values (*primary*, *only*, *welcome*) and notes that tags are no safety guarantee; the bot also receives the filtered places (name, type, tag, target groups such as *lesbian: yes*, district, opening hours, wheelchair access) and the user's day plan, so it can recommend concrete places and check the plan, e.g. whether all stops are open, instead of only reporting counts.
 
 # Limits of the OSM Data
 The amount of LGBTQ+ Tags is not overwhelmingly good.
@@ -44,6 +45,8 @@ For “Number per 10,000 residents,” areas with fewer than 500 residents or wi
 |-------|-------|-------|
 |osm_lgbtq.csv|	132|	Downloaded 2026-11-27, so it is fresh. Separator is ;.|
 |osm_culture.csv|	1,043|	357 galleries, 246 museums, 197 theatres, 140 arts centres, 89 cinemas.|
+
+To keep requests short, the chatbot receives at most 200 places; for larger selections (e.g. all 1,043 cultural venues) it gets a fixed random sample and is told that the list is incomplete. A category filter (e.g. *museum*) reduces the selection so that all places are included.
 
 # Results for the use case
 The LGBTQ+ dataset contains 132 places: 54 bars, pubs or clubs and 12 erotic or sauna venues; the other 66 include 13 cafés, 11 community centres, 6 restaurants and bookshops. Its LGBTQ+ tags include 89 “primary,” 37 “welcome” and 4 “only” entries. Of the “welcome” places, 72% are not nightlife venues, supporting daytime plans.
