@@ -3,7 +3,9 @@
 
 **Students-Project**: Data Science M.Sc., Advanced Software Engineering
 
-This report documents the use case, app changes, results and limitations.
+**Link to GitHub**: https://github.com/Philberts/berlin-bot-extension 
+
+**Link to deployed app**: https://berlin-bot-lgbtq-guide.streamlit.app/
 
 # Use Case: Queer Berlin in one Map
 

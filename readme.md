@@ -5,6 +5,9 @@ Student project of students from BHT (Berliner Hochschule für Technik)
 
 Berlin Bot maps places across Berlin and includes a simple day planner for LGBTQ+ and cultural venues. Choose a starting location, then build your itinerary by selecting from the five closest unvisited places; distances are straight-line estimates.
 
+# Deployed on Streamlit Community Cloud
+We deployed a version here: https://berlin-bot-lgbtq-guide.streamlit.app/
+
 # Get started
 1. Create venv and install the requirements.
     ```bash
