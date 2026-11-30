@@ -3,7 +3,7 @@
 
 **Students-Project**: Data Science M.Sc., Advanced Software Engineering
 
-This report documents the use case, app changes, results and limitations. The PDF is generated from this Markdown; see the README for the build command.
+This report documents the use case, app changes, results and limitations.
 
 # Use Case: Queer Berlin in one Map
 
