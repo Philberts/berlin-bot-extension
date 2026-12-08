@@ -1,7 +1,11 @@
 import pandas as pd
 import pytest
 
-from core.methods import filter_category, category_options
+#from core.methods import filter_category, category_options
+from osm_berlin.map_exploration.domain.filters import (
+    filter_category,
+    category_options,
+)
 
 
 @pytest.fixture
