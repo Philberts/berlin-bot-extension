@@ -1,0 +1,53 @@
+BERLIN BOT EXTENSION USER STORIES
+
+US-01: Route Calculator
+
+As a user planning a day in Berlin, I want to see the actual route and
+travel distance between the places in my itinerary, so that I can plan
+my journey efficiently and understand how to get from one place to
+another.
+
+Acceptance Criteria: 
+- The system displays a route between consecutive stops in the Day Plan. 
+- The route follows a suitable walking path rather than relying only on straight-line distance. 
+- The user can see the route on the map.
+ - The route is updated when the itinerary changes.
+
+Why this functionality? It makes the Day Planner more useful for
+real-world navigation by showing practical walking routes instead of
+only geographic proximity.
+
+US-02: Reorder and Remove Day Planner Stops
+
+As a user creating a Day Plan, I want to reorder or remove places from
+my itinerary, so that I can customise my journey according to my
+preferences and schedule.
+
+Acceptance Criteria: 
+- The user can change the order of selected
+stops. 
+- The user can remove an individual stop from the itinerary. 
+- The stop numbers are updated after reordering or removing a place.
+- The itinerary reflects the changes immediately. 
+- Distances between consecutive stops are recalculated after changes.
+
+Why this functionality? It gives users control over their itinerary and
+lets them adapt the suggested day plan to their own priorities and
+timing.
+
+US-03: Export Day Plan
+
+As a user who has created a Day Plan, I want to export my itinerary in a
+downloadable format, so that I can access and use my planned journey
+outside the application.
+
+Acceptance Criteria: 
+- The user can export the current Day Plan. 
+- The user can select an available export format, such as PDF or CSV. 
+- The exported file contains the selected places in the correct order. 
+- Relevant information, such as place names, categories and distances, is
+included in the export. 
+- The user can download the generated file.
+
+Why this functionality? It allows users to keep or share their itinerary
+and access it without needing to keep the application open.
