@@ -1,0 +1,90 @@
+BERLIN BOT — UPDATED USER STORIES, EFFORT ESTIMATES & USE CASE SCOPE
+Based on the updated Event Storming board and glossary (12 December 2026)
+
+1. SCOPE AND TERMINOLOGY
+
+The final submission should contain ONE whole-app use case diagram showing who uses Berlin Bot and what they use it for. The diagram includes the existing application functionality and highlights the three selected development priorities.
+
+Actors:
+- User: uses the application to explore POIs, create a DayPlan and ask questions.
+- Developer: prepares and checks the OSM data before it is used by the application.
+- External LLM: external system used by the Chat Assistant to generate answers.
+
+Use the glossary terminology consistently:
+- POI: A place from OSM with name, category and coordinates.
+- DataSource: A downloaded and cleaned OSM dataset that the app loads.
+- QualityReport: An overview of data problems such as duplicates or missing values.
+- MapSelection: The user's current choice of data source, area unit and category.
+- Indicator: The number of POIs in an area (the only indicator the app shows).
+- Category: A kind of POI used to filter the map, e.g. bar or museum.
+- Chat Context: The summary of the current map and DayPlan sent to the LLM with each question.
+- DayPlan: A user's list of POIs to visit in one day.
+- Nearest Neighbours: The POIs closest to a chosen POI.
+- Route: The path and distance between consecutive POIs of the DayPlan.
+
+Bounded contexts shown in the Event Storming:
+- data_preparation: Downloads the OSM data once, checks its quality and delivers the POIs to the other contexts.
+- map_exploration: Lets the user find places: choose a data source and category, see POIs on the map and open their details.
+- day_planning: Builds a DayPlan; add, reorder and remove POIs, suggest the nearest POIs, calculate routes and export the plan.
+- chat_assistant: Answers questions about the current map and DayPlan with an external LLM.
+
+2. SELECTED DEVELOPMENT PRIORITIES
+
+Priority 1 — Route calculator
+User story:
+As a user planning a DayPlan, I want to see the route and travel distance between consecutive POIs, so that I can understand how to travel between the places in my itinerary.
+
+Acceptance criteria:
+- The application calculates a route between consecutive POIs in the DayPlan.
+- The route represents a suitable walking path rather than only a straight-line distance.
+- The route and its distance are displayed to the user, including on the map.
+- Routes are recalculated when the DayPlan or its order changes.
+
+User value: HIGH
+Implementation effort: HIGH
+Reason for effort: A routing service or routing data source is needed, and its route geometry and distance must be integrated with the existing DayPlan and map.
+
+Priority 2 — Reorder and remove POIs from a DayPlan
+User story:
+As a user creating a DayPlan, I want to reorder or remove POIs from my itinerary, so that I can customise the order and contents of my journey.
+
+Acceptance criteria:
+- The user can change the order of POIs in the DayPlan.
+- The user can remove an individual POI.
+- Stop numbering is updated after a change.
+- The DayPlan display reflects changes immediately.
+- Distances/routes between consecutive POIs are recalculated or refreshed after the itinerary changes.
+
+User value: HIGH
+Implementation effort: MEDIUM
+Reason for effort: The DayPlan state and UI need to support editing, and dependent stop numbering and route/distance information must stay consistent.
+
+Priority 3 — Export DayPlan
+User story:
+As a user who has created a DayPlan, I want to export my itinerary in a downloadable format, so that I can access or share my planned journey outside the application.
+
+Acceptance criteria:
+- The user can export the current DayPlan.
+- The application offers an available export format (for example, PDF or CSV).
+- The exported file contains the POIs in the current itinerary order.
+- The export includes useful information such as POI names, categories and available route/distance details.
+- The user can download the generated file.
+
+User value: MEDIUM
+Implementation effort: LOW
+Reason for effort: The existing DayPlan data can be formatted into a downloadable file; this is comparatively self-contained.
+
+3. EFFORT SUMMARY
+
+Feature                              User value     Effort
+Route calculator                     High           High
+Reorder/remove DayPlan POIs          High           Medium
+Export DayPlan                       Medium         Low
+
+Effort scale:
+- Low: Mostly self-contained change using data already available in the application.
+- Medium: Requires changes across the DayPlan state, interface or dependent calculations.
+- High: Requires a new external capability/service and integration with existing application components.
+
+
+
