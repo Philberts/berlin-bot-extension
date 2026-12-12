@@ -44,3 +44,70 @@ docker run --rm -v "$(pwd):/data" pandoc/latex \
 - main.py          entry point of the app
 - core/methods.py  loading, spatial join, indicators, data quality, map, app, features
 - datasets/        PLZ and Bezirk polygons, residents, (downloaded) OSM csv files
+
+## Initial Domain-Driven Design (DDD) Structure
+
+As part of the UML, TDD and DDD exercise, the project introduces an initial domain-oriented package structure. The goal is to gradually separate domain logic from application and infrastructure concerns while keeping the existing Streamlit application operational.
+
+### Proposed Bounded Contexts
+
+| Bounded Context | Responsibility |
+|---|---|
+| Data Preparation | OSM data acquisition, preparation and quality assessment. |
+| Map Exploration | POI exploration, category filtering and geographical indicators. |
+| Day Planning | Itinerary management and distance calculations. |
+| Chat Assistant | User questions, contextual information and LLM interaction. |
+
+These bounded contexts represent an initial proposal and may be refined as the domain model evolves.
+
+### Project Structure
+
+```text
+berlin-bot-extension/
+├── main.py
+├── config.py
+├── download_osm.py
+├── core/
+├── osm_berlin/
+│   ├── data_preparation/
+│   │   └── domain/
+│   ├── map_exploration/
+│   │   └── domain/
+│   │       └── filters.py
+│   ├── day_planning/
+│   │   └── domain/
+│   └── chat_assistant/
+│       └── domain/
+├── tests/
+│   └── map_exploration/
+│       └── domain/
+│           └── test_filters.py
+├── docs/
+├── datasets/
+├── requirements.txt
+└── requirements-dev.txt
+```
+
+The existing application remains in place. The category selection and filtering functions have been moved from `core/methods.py` to `osm_berlin/map_exploration/domain/filters.py`.
+
+The remaining domain packages provide an initial structure for future development.
+
+### Running the Tests
+
+Activate your virtual environment and install the development dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+Run all tests from the project root:
+
+```bash
+python -m pytest -v
+```
+
+Eight unit tests cover category filtering, multi-valued attributes, missing values, missing columns and category selection.
+
+All eight tests passed before and after the refactoring. The Streamlit application was also manually verified before and after the changes.
+
+For further architectural details, see [Architecture Documentation](docs/architecture.md).
