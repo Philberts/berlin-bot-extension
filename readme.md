@@ -38,6 +38,12 @@ docker run --rm -v "$(pwd):/data" pandoc/latex \
   --pdf-engine=xelatex -V geometry:margin=2.5cm
 ```
 
+### For mermaid diagrams like the class diagram
+```bash
+docker run --rm   -u "$(id -u):$(id -g)"   -v "$(pwd):/workspace"   -w /workspace   minlag/mermaid-cli   -i docs/diagrams/class_uml.md   -o docs/diagrams/class_uml.pdf
+mv docs/diagrams/class_uml-1.pdf docs/diagrams/class_uml.pdf
+```
+
 # Files
 - config.py        data sources and options of the pull-down menus
 - download_osm.py  OSM download (Overpass via osmnx)
