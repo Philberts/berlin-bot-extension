@@ -1,6 +1,6 @@
 # Context Map
 
-Boxes are bounded contexts (one package each under `osm_berlin/`), solid arrows mean "delivers data to",
+Boxes are bounded contexts (one package each under `berlin_day_planner/`), solid arrows mean "delivers data to",
 dashed arrows point to external systems.
 
 ```mermaid
