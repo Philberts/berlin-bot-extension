@@ -70,4 +70,4 @@ The culture dataset adds 1,043 venues, but only five objects overlap with the LG
 
 | Q1 chatbot answer | Q2 chatbot answer |
 |:---:|:---:|
-| ![Q1 chatbot answer](img/screenshot_Q1.png){ width=100% } | ![Q2 chatbot answer](img/screenshot_Q2.png){ width=100% } |
+| ![Q1 chatbot answer](../img/screenshot_Q1.png){ width=100% } | ![Q2 chatbot answer](../img/screenshot_Q2.png){ width=100% } |

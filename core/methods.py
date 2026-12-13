@@ -15,7 +15,7 @@ import core.HelperTools              as ht
 import core.chat                     as chat
 from config                          import pdict as CFG      # only for CRS and thresholds
 
-from osm_berlin.map_exploration.domain.filters import (
+from berlin_day_planner.map_exploration.domain.filters import (
     category_options,
     filter_category,
 )

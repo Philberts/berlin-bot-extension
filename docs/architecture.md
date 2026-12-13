@@ -6,16 +6,16 @@ Introduce an initial Domain-Driven Design (DDD) structure into the existing Berl
 
 The refactoring follows an incremental approach, separating selected domain logic from the existing application module while preserving backward compatibility.
 
-## 2. Proposed Bounded Contexts
+## 2. Bounded Contexts
 
-Based on the Event Storming exercise, four initial bounded contexts are proposed:
+Based on the Event Storming exercise and the team's Context Map, four initial bounded contexts have been defined:
 
 - **Data Preparation:** OSM data acquisition, preparation and quality assessment.
 - **Map Exploration:** POI selection, category filtering and geographical analysis.
 - **Day Planning:** Selection and management of itinerary stops and distance calculations.
 - **Chat Assistant:** User questions, contextual information and LLM interaction.
 
-The context boundaries are provisional and subject to team validation.
+The context boundaries are aligned with the team's Context Map and may evolve as the application develops.
 
 ## 3. Domain Layer
 
@@ -29,7 +29,7 @@ The following functions were extracted from `core/methods.py`:
 
 The functions are now located in:
 
-`osm_berlin/map_exploration/domain/filters.py`
+`berlin_day_planner/map_exploration/domain/filters.py`
 
 The original function signatures and behavior have been preserved.
 

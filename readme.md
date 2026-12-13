@@ -29,11 +29,11 @@ The chatbot answers questions about aggregated metrics, not individual venues.
 
 ## Building the PDF documentation
 
-The PDF is generated from `documentation.md` with [Pandoc](https://pandoc.org/) and a LaTeX engine (XeLaTeX).
+The PDF is generated from [docs/documentation.md](docs/documentation.md) with [Pandoc](https://pandoc.org/) and a LaTeX engine (XeLaTeX).
 
 ### With no local installation (Docker)
 ```bash
-docker run --rm -v "$(pwd):/data" pandoc/latex \
+docker run --rm -v "$(pwd):/data" -w /data/docs pandoc/latex \
   documentation.md -o documentation.pdf \
   --pdf-engine=xelatex -V geometry:margin=2.5cm
 ```
@@ -55,7 +55,7 @@ mv docs/diagrams/class_uml-1.pdf docs/diagrams/class_uml.pdf
 
 As part of the UML, TDD and DDD exercise, the project introduces an initial domain-oriented package structure. The goal is to gradually separate domain logic from application and infrastructure concerns while keeping the existing Streamlit application operational.
 
-### Proposed Bounded Contexts
+### Bounded Contexts
 
 | Bounded Context | Responsibility |
 |---|---|
@@ -74,7 +74,7 @@ berlin-bot-extension/
 ├── config.py
 ├── download_osm.py
 ├── core/
-├── osm_berlin/
+├── berlin_day_planner/
 │   ├── data_preparation/
 │   │   └── domain/
 │   ├── map_exploration/
@@ -94,7 +94,7 @@ berlin-bot-extension/
 └── requirements-dev.txt
 ```
 
-The existing application remains in place. The category selection and filtering functions have been moved from `core/methods.py` to `osm_berlin/map_exploration/domain/filters.py`.
+The existing application remains in place. The category selection and filtering functions have been moved from `core/methods.py` to `berlin_day_planner/map_exploration/domain/filters.py`.
 
 The remaining domain packages provide an initial structure for future development.
 
