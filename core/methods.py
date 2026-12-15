@@ -20,6 +20,10 @@ from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_areas as _load_areas,
 )
 
+from berlin_day_planner.data_preparation.domain.spatial import (
+    assign_area,
+)
+
 from berlin_day_planner.map_exploration.domain.filters import (
     category_options,
     filter_category,
@@ -100,17 +104,6 @@ def preprop_resid(dfr):
     """Preprocessing plz_einwohner.csv: only PLZ and residents, only Berlin range"""
     d = dfr.loc[:, ["plz", "einwohner"]].rename(columns={"plz": "PLZ", "einwohner": "Einwohner"})
     return d[(d["PLZ"] > 10000) & (d["PLZ"] < 14200)].reset_index(drop=True)
-
-
-# =============================================================================
-# 2) Spatial join and category filter
-# =============================================================================
-def assign_area(gdf_points, gdf_areas, key):
-    """Spatial join: adds column <key> (PLZ / Bezirk) to every point. NaN = outside of all areas.
-    Points exactly on a border can match twice -> only the first match is kept."""
-    joined = gpd.sjoin(gdf_points, gdf_areas[[key, "geometry"]], how="left", predicate="within")
-    joined = joined[~joined.index.duplicated(keep="first")]
-    return joined.drop(columns="index_right")
 
 
 # =============================================================================
