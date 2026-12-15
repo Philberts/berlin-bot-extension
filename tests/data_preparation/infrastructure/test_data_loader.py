@@ -1,9 +1,9 @@
 import geopandas as gpd
 import pytest
 
-from core.methods import load_areas
 from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_osm_points,
+    load_areas,
 )
 
 

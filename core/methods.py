@@ -17,6 +17,7 @@ from config                          import pdict as CFG      # only for CRS and
 
 from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_osm_points as _load_osm_points,
+    load_areas as _load_areas,
 )
 
 from berlin_day_planner.map_exploration.domain.filters import (
@@ -30,10 +31,8 @@ from berlin_day_planner.map_exploration.domain.filters import (
 # =============================================================================
 @st.cache_data
 def load_areas(file, key):
-    """Polygons (PLZ or Bezirk) from WKT csv -> GeoDataFrame (one row per area, EPSG:4326)"""
-    df  = pd.read_csv("datasets/" + file, sep=";")
-    gdf = gpd.GeoDataFrame(df[[key]], geometry=gpd.GeoSeries.from_wkt(df["geometry"]), crs=CFG["crs_geo"])
-    return gdf.dissolve(by=key).reset_index()[[key, "geometry"]]
+    """Load and cache geographical areas for the Streamlit application."""
+    return _load_areas(file, key)
 
 
 @st.cache_data
