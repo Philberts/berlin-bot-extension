@@ -1,0 +1,132 @@
+
+import geopandas as gpd
+import pandas as pd
+import pytest
+
+from shapely.geometry import Point, box
+
+from core.methods import quality_report
+
+
+@pytest.fixture
+def points():
+    """Create POIs with known data quality problems."""
+    return gpd.GeoDataFrame(
+        {
+            "name": [
+                "Cafe A", "Cafe A", "Museum B",
+                None, "Cafe C", "Cafe A"
+            ],
+            "cuisine": [
+                "coffee", "coffee", None,
+                None, "coffee", "coffee"
+            ],
+            "PLZ": [
+                12043, 12043, 10999,
+                10999, None, 12043
+            ],
+            "addr:postcode": [
+                "12043", "12043", "10115",
+                None, None, "12043"
+            ]
+        },
+        geometry=[
+            Point(13.44, 52.48),
+            Point(13.44001, 52.48),
+            Point(13.42, 52.50),
+            Point(13.43, 52.50),
+            Point(14.00, 53.00),
+            Point(13.45, 52.48)
+        ],
+        crs="EPSG:4326"
+    )
+
+
+@pytest.fixture
+def areas():
+    """Create three postal code areas."""
+    return gpd.GeoDataFrame(
+        {"PLZ": [12043, 10999, 10115]},
+        geometry=[
+            box(13.43, 52.47, 13.46, 52.49),
+            box(13.41, 52.49, 13.44, 52.51),
+            box(13.37, 52.52, 13.40, 52.54)
+        ],
+        crs="EPSG:4326"
+    )
+
+
+@pytest.fixture
+def report(points, areas):
+    """Generate a quality report for the test dataset."""
+    return quality_report(points, areas, subcat="cuisine")
+
+
+
+def test_quality_report_structure(report):
+    assert isinstance(report, pd.DataFrame)
+    assert report.columns.tolist() == ["Check", "Result"]
+    assert len(report) == 9
+
+
+def test_quality_report_object_count(report):
+    results = report.set_index("Check")["Result"]
+
+    assert results["Number of objects"] == "6"
+
+
+def test_quality_report_missing_values(report):
+    results = report.set_index("Check")["Result"]
+
+    assert results["Objects without name"] == "1 of 6 (16.7 %)"
+    assert results["Objects without cuisine"] == "2 of 6 (33.3 %)"
+
+
+def test_quality_report_near_duplicates(report):
+    results = report.set_index("Check")["Result"]
+
+    assert results[
+        "Near-duplicates (pairs with same name, within 10 m)"
+    ] == "1"
+
+
+def test_quality_report_geographical_checks(report):
+    results = report.set_index("Check")["Result"]
+
+    assert results["Points outside all PLZ areas"] == "1"
+    assert results["Implausible coordinates"] == "1"
+
+
+def test_quality_report_postcode_consistency(report):
+    results = report.set_index("Check")["Result"]
+
+    assert results["Objects with addr:postcode"] == "4 of 6 (66.7 %)"
+    assert results[
+        "addr:postcode equals PLZ of spatial join"
+    ] == "3 of 4 (75.0 %)"
+
+
+def test_quality_report_empty_areas(report):
+    results = report.set_index("Check")["Result"]
+
+    assert results[
+        "PLZ areas without any object"
+    ] == "1 of 3 (33.3 %)"
+
+
+def test_quality_report_without_subcategory(points, areas):
+    result = quality_report(points, areas)
+
+    assert len(result) == 8
+    assert "Objects without cuisine" not in result["Check"].values
+
+
+def test_quality_report_empty_dataset(points, areas):
+    result = quality_report(points.iloc[0:0], areas)
+    results = result.set_index("Check")["Result"]
+
+    assert results["Number of objects"] == "0"
+    assert results["Objects without name"] == "no data"
+    assert results[
+        "PLZ areas without any object"
+    ] == "3 of 3 (100.0 %)"
