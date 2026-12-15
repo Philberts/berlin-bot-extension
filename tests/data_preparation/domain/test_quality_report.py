@@ -5,7 +5,9 @@ import pytest
 
 from shapely.geometry import Point, box
 
-from core.methods import quality_report
+from berlin_day_planner.data_preparation.domain.quality_report import (
+    QualityReport,
+)
 
 
 @pytest.fixture
@@ -59,7 +61,9 @@ def areas():
 @pytest.fixture
 def report(points, areas):
     """Generate a quality report for the test dataset."""
-    return quality_report(points, areas, subcat="cuisine")
+    return QualityReport.generate(
+        points, areas, subcat="cuisine"
+    ).to_dataframe()
 
 
 
@@ -115,14 +119,17 @@ def test_quality_report_empty_areas(report):
 
 
 def test_quality_report_without_subcategory(points, areas):
-    result = quality_report(points, areas)
+    result = QualityReport.generate(points, areas).to_dataframe()
 
     assert len(result) == 8
     assert "Objects without cuisine" not in result["Check"].values
 
 
 def test_quality_report_empty_dataset(points, areas):
-    result = quality_report(points.iloc[0:0], areas)
+    result = QualityReport.generate(
+        points.iloc[0:0], areas
+    ).to_dataframe()
+
     results = result.set_index("Check")["Result"]
 
     assert results["Number of objects"] == "0"
@@ -130,3 +137,9 @@ def test_quality_report_empty_dataset(points, areas):
     assert results[
         "PLZ areas without any object"
     ] == "3 of 3 (100.0 %)"
+
+
+def test_quality_report_generate_returns_instance(points, areas):
+    result = QualityReport.generate(points, areas)
+
+    assert isinstance(result, QualityReport)
