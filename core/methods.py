@@ -15,6 +15,10 @@ import core.HelperTools              as ht
 import core.chat                     as chat
 from config                          import pdict as CFG      # only for CRS and thresholds
 
+from berlin_day_planner.data_preparation.infrastructure.data_loader import (
+    load_osm_points as _load_osm_points,
+)
+
 from berlin_day_planner.map_exploration.domain.filters import (
     category_options,
     filter_category,
@@ -34,11 +38,8 @@ def load_areas(file, key):
 
 @st.cache_data
 def load_osm_points(file):
-    """OSM csv (written by download_osm.py) -> GeoDataFrame of Points (EPSG:4326)"""
-    df = pd.read_csv("datasets/" + file, sep=";", dtype={"addr:postcode": str})
-    df = df.dropna(subset=["lat", "lon"]).reset_index(drop=True)
-    # x = longitude, y = latitude
-    return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df["lon"], df["lat"]), crs=CFG["crs_geo"])
+    """Load and cache OSM points for the Streamlit application."""
+    return _load_osm_points(file)
 
 
 def load_day_planner_places(pdict):

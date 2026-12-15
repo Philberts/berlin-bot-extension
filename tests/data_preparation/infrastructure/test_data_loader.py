@@ -2,7 +2,9 @@
 import geopandas as gpd
 import pytest
 
-from core.methods import load_osm_points
+from berlin_day_planner.data_preparation.infrastructure.data_loader import (
+    load_osm_points,
+)
 
 
 @pytest.fixture
