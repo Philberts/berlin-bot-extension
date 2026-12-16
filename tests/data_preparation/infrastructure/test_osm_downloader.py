@@ -1,0 +1,207 @@
+
+import geopandas as gpd
+import pandas as pd
+import pytest
+
+from shapely.geometry import Point, box
+
+import download_osm
+from download_osm import download_source
+
+
+@pytest.fixture
+def osm_features():
+    """Simulate geographical features returned by OSMnx."""
+
+    index = pd.MultiIndex.from_tuples(
+        [
+            ("node", 100),
+            ("way", 100),
+            ("node", 200),
+            ("node", 300),
+            ("node", 100),
+        ],
+        names=["element", "id"],
+    )
+
+    return gpd.GeoDataFrame(
+        {
+            "name": [
+                "Cafe A",
+                "Museum B",
+                "Bar C",
+                "Shop D",
+                "Cafe A",
+            ],
+            "amenity": [
+                "cafe",
+                None,
+                "bar",
+                None,
+                "cafe",
+            ],
+            "tourism": [
+                None,
+                "museum",
+                None,
+                None,
+                None,
+            ],
+            "shop": [
+                None,
+                None,
+                None,
+                "books",
+                None,
+            ],
+            "lgbtq": [
+                "welcome",
+                "yes",
+                "no",
+                None,
+                "welcome",
+            ],
+        },
+        geometry=[
+            Point(13.42, 52.50),
+            box(13.43, 52.48, 13.45, 52.50),
+            Point(13.44, 52.48),
+            Point(13.45, 52.49),
+            Point(13.42, 52.50),
+        ],
+        index=index,
+        crs="EPSG:4326",
+    )
+
+
+@pytest.fixture
+def download_config(tmp_path, monkeypatch, osm_features):
+    """Replace the external OSM request with controlled test data."""
+
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+
+    monkeypatch.chdir(tmp_path)
+
+    def fake_features_from_place(place, tags):
+        return osm_features.copy()
+
+    monkeypatch.setattr(
+        download_osm.ox,
+        "features_from_place",
+        fake_features_from_place,
+    )
+
+    return {
+        "tags": {"lgbtq": True},
+        "file": "osm_test.csv",
+        "subcat": "kind",
+        "drop_no": True,
+    }
+
+
+def test_download_source_creates_csv(download_config):
+    download_source("Test source", download_config)
+
+    from pathlib import Path
+
+    assert Path("datasets/osm_test.csv").exists()
+
+
+def test_download_source_filters_lgbtq_objects(download_config):
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+
+    assert set(df["name"]) == {"Cafe A", "Museum B"}
+
+
+def test_download_source_removes_duplicates(download_config):
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+
+    assert len(df) == 2
+    assert not df.duplicated(
+        subset=["osm_type", "osm_id"]
+    ).any()
+
+
+def test_download_source_preserves_osm_identity(download_config):
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+
+    identities = set(zip(df["osm_type"], df["osm_id"]))
+
+    assert identities == {("node", 100), ("way", 100)}
+
+
+def test_download_source_derives_kind(download_config):
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+
+    kinds = df.set_index("name")["kind"]
+
+    assert kinds["Cafe A"] == "cafe"
+    assert kinds["Museum B"] == "museum"
+
+
+def test_download_source_generates_coordinates(download_config):
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+    points = df.set_index("name")
+
+    assert points.loc["Cafe A", "lat"] == pytest.approx(52.50)
+    assert points.loc["Cafe A", "lon"] == pytest.approx(13.42)
+
+    assert points.loc["Museum B", "lat"] == pytest.approx(
+        52.49, abs=0.0001
+    )
+    assert points.loc["Museum B", "lon"] == pytest.approx(
+        13.44, abs=0.0001
+    )
+
+
+def test_download_source_adds_missing_columns(download_config):
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+
+    expected_columns = {
+        "osm_type",
+        "osm_id",
+        "name",
+        "lat",
+        "lon",
+        "cuisine",
+        "brand",
+        "operator",
+        "access",
+        "opening_hours",
+        "wheelchair",
+        "addr:postcode",
+        "kind",
+        "lgbtq",
+    }
+
+    assert set(df.columns) == expected_columns
+    assert df["opening_hours"].isna().all()
+
+
+def test_download_source_without_lgbtq_filter(download_config):
+    download_config["drop_no"] = False
+
+    download_source("Test source", download_config)
+
+    df = pd.read_csv("datasets/osm_test.csv", sep=";")
+
+    assert len(df) == 4
+    assert set(df["name"]) == {
+        "Cafe A",
+        "Museum B",
+        "Bar C",
+        "Shop D",
+    }
