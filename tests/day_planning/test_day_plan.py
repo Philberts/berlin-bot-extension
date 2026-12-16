@@ -3,13 +3,23 @@ This file will test the DayPlan class using pytest.
 """
 import pytest
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.data_preparation.domain.poi import POI
 
 @pytest.fixture
-def day_plan():
-    return DayPlan(
-        pois = [],
-        stops = []
+def bar_poi():
+    return  POI(    
+        osm_type = "bar",
+        osm_id = "abcdefg",
+        name = "CoolBar",
+        kind = "kinddd",
+        lat = 35.5,
+        lon = 40.2
     )
-def test_init_day_plan(day_plan):
-    assert day_plan.pois == []
-    assert day_plan.stops == []
+
+@pytest.fixture
+def day_plan(bar_poi:POI):
+    return DayPlan(stops=[bar_poi])
+
+def test_init_day_plan(day_plan: DayPlan, bar_poi:POI):
+    """Test initialization of DayPlan with a POI"""
+    assert day_plan.stops == [bar_poi]
