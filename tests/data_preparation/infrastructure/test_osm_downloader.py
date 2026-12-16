@@ -5,8 +5,12 @@ import pytest
 
 from shapely.geometry import Point, box
 
-import download_osm
-from download_osm import download_source
+from berlin_day_planner.data_preparation.infrastructure import (
+    osm_downloader,
+)
+from berlin_day_planner.data_preparation.infrastructure.osm_downloader import (
+    download_source,
+)
 
 
 @pytest.fixture
@@ -87,7 +91,7 @@ def download_config(tmp_path, monkeypatch, osm_features):
         return osm_features.copy()
 
     monkeypatch.setattr(
-        download_osm.ox,
+        osm_downloader.ox,
         "features_from_place",
         fake_features_from_place,
     )
