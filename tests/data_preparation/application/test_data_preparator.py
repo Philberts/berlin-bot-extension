@@ -9,6 +9,8 @@ from berlin_day_planner.data_preparation.application.data_preparator import (
     DataPreparator,
 )
 
+from berlin_day_planner.data_preparation.domain.poi import POI
+
 
 @pytest.fixture
 def source_config(tmp_path, monkeypatch):
@@ -17,11 +19,11 @@ def source_config(tmp_path, monkeypatch):
     datasets.mkdir()
 
     (datasets / "osm_test.csv").write_text(
-        "name;lat;lon;addr:postcode;kind\n"
-        "Museum A;52.50;13.42;10999;museum\n"
-        "Cafe B;52.48;13.44;12043;cafe\n"
-        "Outside;53.00;14.00;;museum\n",
-        encoding="utf-8"
+    "osm_type;osm_id;name;lat;lon;addr:postcode;kind\n"
+    "node;12345;Museum A;52.50;13.42;10999;museum\n"
+    "way;12345;Cafe B;52.48;13.44;12043;cafe\n"
+    "node;67890;Outside;53.00;14.00;;museum\n",
+    encoding="utf-8"
     )
 
     (datasets / "plz_test.csv").write_text(
@@ -142,3 +144,98 @@ def test_prepare_source_streamlit_compatibility(source_config):
     finally:
         prepare_source.clear()
 
+
+def test_load_pois_returns_list(source_config):
+    preparator = DataPreparator(source_config)
+
+    pois = preparator.load_pois("Test source")
+
+    assert isinstance(pois, list)
+    assert len(pois) == 3
+
+
+def test_load_pois_returns_poi_objects(source_config):
+    preparator = DataPreparator(source_config)
+
+    pois = preparator.load_pois("Test source")
+
+    assert all(isinstance(poi, POI) for poi in pois)
+
+
+def test_load_pois_preserves_attributes(source_config):
+    preparator = DataPreparator(source_config)
+
+    poi = preparator.load_pois("Test source")[0]
+
+    assert poi.osm_type == "node"
+    assert poi.osm_id == "12345"
+    assert poi.name == "Museum A"
+    assert poi.kind == "museum"
+    assert poi.lat == 52.50
+    assert poi.lon == 13.42
+
+
+def test_load_pois_preserves_unique_identity(source_config):
+    preparator = DataPreparator(source_config)
+
+    pois = preparator.load_pois("Test source")
+
+    assert pois[0].place_id == "node:12345"
+    assert pois[1].place_id == "way:12345"
+    assert len({poi.place_id for poi in pois}) == 3
+
+
+def test_load_pois_unknown_source(source_config):
+    preparator = DataPreparator(source_config)
+
+    with pytest.raises(KeyError):
+        preparator.load_pois("Unknown source")
+
+def test_load_pois_missing_name(source_config):
+    preparator = DataPreparator(source_config)
+
+    path = "datasets/osm_test.csv"
+    points = pd.read_csv(path, sep=";")
+    points.loc[0, "name"] = None
+    points.to_csv(path, sep=";", index=False)
+
+    pois = preparator.load_pois("Test source")
+
+    assert pois[0].name == "Unnamed place"
+
+
+def test_load_pois_missing_kind(source_config):
+    preparator = DataPreparator(source_config)
+
+    path = "datasets/osm_test.csv"
+    points = pd.read_csv(path, sep=";")
+    points.loc[0, "kind"] = None
+    points.to_csv(path, sep=";", index=False)
+
+    pois = preparator.load_pois("Test source")
+
+    assert pois[0].kind == ""
+
+
+def test_load_pois_empty_dataset(source_config):
+    preparator = DataPreparator(source_config)
+
+    path = "datasets/osm_test.csv"
+    points = pd.read_csv(path, sep=";")
+    points.iloc[:0].to_csv(path, sep=";", index=False)
+
+    assert preparator.load_pois("Test source") == []
+
+
+def test_load_pois_missing_kind_column(source_config):
+    preparator = DataPreparator(source_config)
+
+    path = "datasets/osm_test.csv"
+    points = pd.read_csv(path, sep=";")
+    points = points.drop(columns="kind")
+    points.to_csv(path, sep=";", index=False)
+
+    pois = preparator.load_pois("Test source")
+
+    assert len(pois) == 3
+    assert all(poi.kind == "" for poi in pois)

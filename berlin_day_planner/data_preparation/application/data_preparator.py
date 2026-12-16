@@ -9,6 +9,8 @@ from berlin_day_planner.data_preparation.domain.spatial import assign_area
 from berlin_day_planner.data_preparation.domain.quality_report import (
     QualityReport,
 )
+from berlin_day_planner.data_preparation.domain.poi import POI
+import pandas as pd
 
 
 class DataPreparator:
@@ -22,6 +24,27 @@ class DataPreparator:
         source = self._config["sources"][source_label]
 
         return load_osm_points(source["file"])
+
+    def load_pois(self, source_label: str) -> list[POI]:
+        """Load a data source as a list of POI domain objects."""
+        points = self.load_points(source_label)
+
+        pois = []
+
+        for row in points.itertuples(index=False):
+            kind = getattr(row, "kind", None)
+            poi = POI(
+                osm_type=str(row.osm_type),
+                osm_id=str(row.osm_id),
+                name=str(row.name) if pd.notna(row.name) else "Unnamed place",
+                kind=str(kind) if pd.notna(kind) else "",
+                lat=float(row.lat),
+                lon=float(row.lon),
+            )
+
+            pois.append(poi)
+
+        return pois
 
     def prepare_source(self, source_label: str):
         """Load points, assign geographical areas and check data quality."""
