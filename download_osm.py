@@ -7,15 +7,16 @@ Usage:
 
 The app never calls the Overpass API itself: run this script once, commit the csv files.
 """
-import os
 import sys
-import json
-import datetime
 
 import pandas as pd
 import osmnx as ox
 
 from config import pdict
+
+from berlin_day_planner.data_preparation.infrastructure.download_metadata import (
+    write_info,
+)
 
 # Columns that are kept (if they exist for the downloaded objects)
 KEEP = ["name", "cuisine", "brand", "operator", "access", "opening_hours", "wheelchair", "addr:postcode"]
@@ -64,20 +65,9 @@ def download_source(label, cfg):
     print("Saved", len(df), "objects to datasets/" + cfg["file"])
 
 
-def write_info(label):
-    """Remember the download date per source (shown in the app)"""
-    path = "datasets/" + pdict["file_info"]
-    info = {}
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            info = json.load(f)
-    info[label] = datetime.date.today().isoformat()
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(info, f, indent=2)
-
-
 if __name__ == "__main__":
     labels = sys.argv[1:] or list(pdict["sources"].keys())
+
     for label in labels:
         download_source(label, pdict["sources"][label])
-        write_info(label)
+        write_info(pdict, label)

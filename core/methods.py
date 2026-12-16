@@ -32,6 +32,10 @@ from berlin_day_planner.data_preparation.application.data_preparator import (
     DataPreparator,
 )
 
+from berlin_day_planner.data_preparation.infrastructure.download_metadata import (
+    download_date,
+)
+
 from berlin_day_planner.map_exploration.domain.filters import (
     category_options,
     filter_category,
@@ -207,14 +211,6 @@ def prepare_source(label, pdict):
     return preparator.prepare_source(label)
 
 
-def _download_date(pdict, label):
-    path = "datasets/" + pdict["file_info"]
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            return json.load(f).get(label, "unknown")
-    return "unknown"
-
-
 def render_day_planner(pdict):
     """Render a simple nearest-neighbour day planner for LGBTQ+ and cultural venues.
     Returns the current plan as a table (day_plan_table), or None if the planner is not available."""
@@ -367,7 +363,7 @@ def make_streamlit_app(pdict, df_residents):
     # ---- Map ----------------------------------------------------------------
     m = make_map(pts_f, agg, mtype, key, colors, ind)
     st_folium(m, width=1000, height=600, returned_objects=[])
-    st.caption("© OpenStreetMap contributors (ODbL) · downloaded: " + _download_date(pdict, src))
+    st.caption("© OpenStreetMap contributors (ODbL) · downloaded: " + download_date(pdict, src))
 
     # ---- Table and quality --------------------------------------------------
     table = agg[[key, "count", "area_km2", "Einwohner", "value"]].sort_values("value", ascending=False)
