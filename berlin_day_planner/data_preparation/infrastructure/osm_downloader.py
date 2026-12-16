@@ -19,15 +19,16 @@ KEEP = [
 ]
 
 
-def download_source(label, cfg):
-    """Download OSM objects of one source and store them as CSV."""
-
-    print("Downloading:", label, cfg["tags"])
-
-    gdf = ox.features_from_place(
+def fetch_osm_features(cfg):
+    """Fetch geographical features from OpenStreetMap."""
+    return ox.features_from_place(
         "Berlin, Germany",
         tags=cfg["tags"],
     )
+
+
+def transform_osm_features(gdf, cfg):
+    """Transform OSM features into a clean tabular dataset."""
 
     # Convert the OSM index into identifier columns.
     gdf = gdf.reset_index()
@@ -67,12 +68,12 @@ def download_source(label, cfg):
     gdf["lat"] = centroids.y
     gdf["lon"] = centroids.x
 
-    # Add missing columns required by downstream consumers.
+    # Add missing columns.
     for col in KEEP + [cfg["subcat"]] + list(cfg["tags"]):
         if col not in gdf.columns:
             gdf[col] = pd.NA
 
-    # Select output columns and remove duplicate column names.
+    # Select output columns.
     cols = (
         ["osm_type", "osm_id", "name", "lat", "lon"]
         + KEEP
@@ -83,15 +84,28 @@ def download_source(label, cfg):
     cols = list(dict.fromkeys(cols))
 
     # Remove duplicates using the composite OSM identity.
-    df = pd.DataFrame(gdf[cols]).drop_duplicates(
+    return pd.DataFrame(gdf[cols]).drop_duplicates(
         subset=["osm_type", "osm_id"]
     )
 
+
+def save_osm_features(df, cfg):
+    """Save transformed OSM features to a local CSV file."""
     df.to_csv(
         "datasets/" + cfg["file"],
         sep=";",
         index=False,
         encoding="utf-8",
     )
+
+
+def download_source(label, cfg):
+    """Coordinate the download, transformation and storage of OSM data."""
+
+    print("Downloading:", label, cfg["tags"])
+
+    features = fetch_osm_features(cfg)
+    df = transform_osm_features(features, cfg)
+    save_osm_features(df, cfg)
 
     print("Saved", len(df), "objects to datasets/" + cfg["file"])

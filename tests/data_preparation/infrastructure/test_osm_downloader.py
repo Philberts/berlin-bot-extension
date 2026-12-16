@@ -12,6 +12,13 @@ from berlin_day_planner.data_preparation.infrastructure.osm_downloader import (
     download_source,
 )
 
+from berlin_day_planner.data_preparation.infrastructure.osm_downloader import (
+    download_source,
+    fetch_osm_features,
+    transform_osm_features,
+    save_osm_features,
+)
+
 
 @pytest.fixture
 def osm_features():
@@ -209,3 +216,69 @@ def test_download_source_without_lgbtq_filter(download_config):
         "Bar C",
         "Shop D",
     }
+
+
+def test_fetch_osm_features_passes_correct_arguments(monkeypatch, osm_features):
+    """Verify that the correct location and tags are sent to OSMnx."""
+
+    calls = []
+
+    def fake_fetch(place, tags):
+        calls.append((place, tags))
+        return osm_features.copy()
+
+    monkeypatch.setattr(
+        osm_downloader.ox,
+        "features_from_place",
+        fake_fetch,
+    )
+
+    cfg = {"tags": {"lgbtq": True}}
+
+    result = fetch_osm_features(cfg)
+
+    assert calls == [("Berlin, Germany", cfg["tags"])]
+    assert isinstance(result, gpd.GeoDataFrame)
+    assert len(result) == 5
+
+
+def test_transform_osm_features_independently(osm_features):
+    """Verify data transformation without API calls or file operations."""
+
+    cfg = {
+        "tags": {"lgbtq": True},
+        "subcat": "kind",
+        "drop_no": True,
+    }
+
+    result = transform_osm_features(osm_features, cfg)
+
+    assert isinstance(result, pd.DataFrame)
+    assert len(result) == 2
+    assert set(result["name"]) == {"Cafe A", "Museum B"}
+    assert "geometry" not in result.columns
+
+
+def test_save_osm_features_independently(tmp_path, monkeypatch):
+    """Verify CSV export without downloading or transforming data."""
+
+    datasets = tmp_path / "datasets"
+    datasets.mkdir()
+
+    monkeypatch.chdir(tmp_path)
+
+    df = pd.DataFrame({
+        "osm_id": [100, 200],
+        "name": ["Cafe A", "Museum B"],
+    })
+
+    cfg = {"file": "osm_test.csv"}
+
+    save_osm_features(df, cfg)
+
+    result = pd.read_csv(
+        datasets / "osm_test.csv",
+        sep=";",
+    )
+
+    pd.testing.assert_frame_equal(result, df)
