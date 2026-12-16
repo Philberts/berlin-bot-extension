@@ -28,6 +28,10 @@ from berlin_day_planner.data_preparation.domain.quality_report import (
     QualityReport,
 )
 
+from berlin_day_planner.data_preparation.application.data_preparator import (
+    DataPreparator,
+)
+
 from berlin_day_planner.map_exploration.domain.filters import (
     category_options,
     filter_category,
@@ -197,14 +201,10 @@ def make_map(gdf_points, gdf_agg, maptype, key="PLZ", colors=("yellow", "red"), 
 # =============================================================================
 @st.cache_data(show_spinner="Loading data and assigning areas ...")
 def prepare_source(label, pdict):
-    """Loads one OSM source, assigns PLZ and Bezirk (spatial join) and runs the quality check"""
-    cfg = pdict["sources"][label]
-    plz = load_areas(pdict["file_plz"], "PLZ")
-    dis = load_areas(pdict["file_dis"], "Bezirk")
-    pts = load_osm_points(cfg["file"])
-    pts = assign_area(pts, plz, "PLZ")
-    pts = assign_area(pts, dis, "Bezirk")
-    return pts, plz, dis, quality_report(pts, plz, cfg["subcat"])
+    """Prepare a data source for the Streamlit application."""
+    preparator = DataPreparator(pdict)
+
+    return preparator.prepare_source(label)
 
 
 def _download_date(pdict, label):

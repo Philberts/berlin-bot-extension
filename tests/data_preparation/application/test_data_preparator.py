@@ -5,6 +5,10 @@ import pytest
 
 from core.methods import prepare_source
 
+from berlin_day_planner.data_preparation.application.data_preparator import (
+    DataPreparator,
+)
+
 
 @pytest.fixture
 def source_config(tmp_path, monkeypatch):
@@ -54,8 +58,10 @@ def source_config(tmp_path, monkeypatch):
 
 @pytest.fixture
 def prepared_source(source_config):
-    """Prepare the test source using the existing implementation."""
-    return prepare_source("Test source", source_config)
+    """Prepare the test source using DataPreparator."""
+    preparator = DataPreparator(source_config)
+
+    return preparator.prepare_source("Test source")
 
 
 
@@ -102,3 +108,37 @@ def test_prepare_source_generates_quality_report(prepared_source):
     assert results["Points outside all PLZ areas"] == "1"
     assert results["Implausible coordinates"] == "1"
     assert results["Objects without kind"] == "0 of 3 (0.0 %)"
+
+
+def test_load_points_returns_geodataframe(source_config):
+    preparator = DataPreparator(source_config)
+
+    points = preparator.load_points("Test source")
+
+    assert isinstance(points, gpd.GeoDataFrame)
+    assert len(points) == 3
+    assert points.crs.to_epsg() == 4326
+
+
+def test_load_points_unknown_source(source_config):
+    preparator = DataPreparator(source_config)
+
+    with pytest.raises(KeyError):
+        preparator.load_points("Unknown source")
+
+
+def test_prepare_source_streamlit_compatibility(source_config):
+    prepare_source.clear()
+
+    try:
+        points, plz, districts, quality = prepare_source(
+            "Test source", source_config
+        )
+
+        assert len(points) == 3
+        assert len(plz) == 2
+        assert len(districts) == 2
+        assert isinstance(quality, pd.DataFrame)
+    finally:
+        prepare_source.clear()
+
