@@ -1,6 +1,5 @@
 import os
 import html
-import json
 
 import numpy                         as np
 import pandas                        as pd
@@ -17,15 +16,6 @@ from config                          import pdict as CFG      # only for CRS and
 
 from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_osm_points as _load_osm_points,
-    load_areas as _load_areas,
-)
-
-from berlin_day_planner.data_preparation.domain.spatial import (
-    assign_area,
-)
-
-from berlin_day_planner.data_preparation.domain.quality_report import (
-    QualityReport,
 )
 
 from berlin_day_planner.data_preparation.application.data_preparator import (
@@ -45,11 +35,6 @@ from berlin_day_planner.map_exploration.domain.filters import (
 # =============================================================================
 # 1) Loading
 # =============================================================================
-@st.cache_data
-def load_areas(file, key):
-    """Load and cache geographical areas for the Streamlit application."""
-    return _load_areas(file, key)
-
 
 @st.cache_data
 def load_osm_points(file):
@@ -153,15 +138,6 @@ def aggregate(gdf_points, gdf_areas, key, indicator, residents):
     else:
         raise ValueError("Unknown indicator: " + str(indicator))
     return agg
-
-
-# =============================================================================
-# 4) Data quality
-# =============================================================================
-def quality_report(gdf_points, gdf_areas, subcat=None):
-    """Generate a quality report for the existing application."""
-    report = QualityReport.generate(gdf_points, gdf_areas, subcat)
-    return report.to_dataframe()
 
 
 # =============================================================================
