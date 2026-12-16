@@ -105,4 +105,3 @@ def test_load_areas_supports_districts(areas_csv):
 
     assert len(result) == 2
     assert set(result["Bezirk"]) == {"Neukoelln", "Kreuzberg"}
-
