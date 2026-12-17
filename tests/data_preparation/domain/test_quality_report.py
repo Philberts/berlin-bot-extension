@@ -59,12 +59,25 @@ def areas():
 
 
 @pytest.fixture
-def report(points, areas):
+def quality_config():
+    """Provide explicit parameters for data quality checks."""
+    return {
+        "crs_metric": "EPSG:25833",
+        "dup_distance_m": 10,
+        "berlin_lat": (52.3, 52.7),
+        "berlin_lon": (13.0, 13.8),
+    }
+
+
+@pytest.fixture
+def report(points, areas, quality_config):
     """Generate a quality report for the test dataset."""
     return QualityReport.generate(
-        points, areas, subcat="cuisine"
+        points,
+        areas,
+        subcat="cuisine",
+        **quality_config,
     ).to_dataframe()
-
 
 
 def test_quality_report_structure(report):
@@ -118,16 +131,22 @@ def test_quality_report_empty_areas(report):
     ] == "1 of 3 (33.3 %)"
 
 
-def test_quality_report_without_subcategory(points, areas):
-    result = QualityReport.generate(points, areas).to_dataframe()
+def test_quality_report_without_subcategory(
+    points, areas, quality_config
+):
+    result = QualityReport.generate(
+        points, areas, **quality_config
+    ).to_dataframe()
 
     assert len(result) == 8
     assert "Objects without cuisine" not in result["Check"].values
 
 
-def test_quality_report_empty_dataset(points, areas):
+def test_quality_report_empty_dataset(
+    points, areas, quality_config
+):
     result = QualityReport.generate(
-        points.iloc[0:0], areas
+        points.iloc[0:0], areas, **quality_config
     ).to_dataframe()
 
     results = result.set_index("Check")["Result"]
@@ -139,7 +158,42 @@ def test_quality_report_empty_dataset(points, areas):
     ] == "3 of 3 (100.0 %)"
 
 
-def test_quality_report_generate_returns_instance(points, areas):
-    result = QualityReport.generate(points, areas)
+def test_quality_report_generate_returns_instance(
+    points, areas, quality_config
+):
+    result = QualityReport.generate(
+        points, areas, **quality_config
+    )
 
     assert isinstance(result, QualityReport)
+
+
+def test_quality_report_uses_configured_duplicate_distance(
+    points, areas, quality_config
+):
+    quality_config["dup_distance_m"] = 1000
+
+    result = QualityReport.generate(
+        points, areas, **quality_config
+    ).to_dataframe()
+
+    results = result.set_index("Check")["Result"]
+
+    assert results[
+        "Near-duplicates (pairs with same name, within 1000 m)"
+    ] == "3"
+
+
+def test_quality_report_uses_configured_geographical_bounds(
+    points, areas, quality_config
+):
+    quality_config["berlin_lat"] = (52.0, 54.0)
+    quality_config["berlin_lon"] = (13.0, 15.0)
+
+    result = QualityReport.generate(
+        points, areas, **quality_config
+    ).to_dataframe()
+
+    results = result.set_index("Check")["Result"]
+
+    assert results["Implausible coordinates"] == "0"

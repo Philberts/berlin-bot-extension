@@ -59,7 +59,13 @@ class DataPreparator:
         points = assign_area(points, districts, "Bezirk")
 
         quality = QualityReport.generate(
-            points, plz, source["subcat"]
+            points,
+            plz,
+            source["subcat"],
+            crs_metric=self._config["crs_metric"],
+            dup_distance_m=self._config["dup_distance_m"],
+            berlin_lat=self._config["berlin_lat"],
+            berlin_lon=self._config["berlin_lon"],
         )
 
         return points, plz, districts, quality.to_dataframe()

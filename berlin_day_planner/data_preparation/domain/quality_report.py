@@ -4,8 +4,6 @@
 import geopandas as gpd
 import pandas as pd
 
-from config import pdict as CFG
-
 
 class QualityReport:
     """Represent the results of OSM data quality checks."""
@@ -14,7 +12,17 @@ class QualityReport:
         self._rows = rows
 
     @classmethod
-    def generate(cls, gdf_points, gdf_areas, subcat=None):
+    def generate(
+        cls,
+        gdf_points,
+        gdf_areas,
+        subcat=None,
+        *,
+        crs_metric,
+        dup_distance_m,
+        berlin_lat,
+        berlin_lon,
+    ):
         """Generate a quality report for a prepared OSM dataset."""
         n = len(gdf_points)
 
@@ -41,13 +49,13 @@ class QualityReport:
         # Near-duplicates
         named = gdf_points.loc[
             gdf_points["name"].notna(), ["name", "geometry"]
-        ].to_crs(CFG["crs_metric"])
+        ].to_crs(crs_metric)
 
         pairs = gpd.sjoin(
             named,
             named,
             predicate="dwithin",
-            distance=CFG["dup_distance_m"]
+            distance=dup_distance_m
         )
 
         pairs = pairs[
@@ -57,7 +65,7 @@ class QualityReport:
 
         rows.append((
             "Near-duplicates (pairs with same name, within {} m)".format(
-                CFG["dup_distance_m"]
+                dup_distance_m
             ),
             str(len(pairs))
         ))
@@ -69,8 +77,8 @@ class QualityReport:
         ))
 
         plausible = (
-            gdf_points.geometry.y.between(*CFG["berlin_lat"])
-            & gdf_points.geometry.x.between(*CFG["berlin_lon"])
+            gdf_points.geometry.y.between(*berlin_lat)
+            & gdf_points.geometry.x.between(*berlin_lon)
         )
 
         rows.append((

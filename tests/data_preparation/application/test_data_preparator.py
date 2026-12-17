@@ -47,6 +47,10 @@ def source_config(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     return {
+        "crs_metric": "EPSG:25833",
+        "dup_distance_m": 10,
+        "berlin_lat": (52.3, 52.7),
+        "berlin_lon": (13.0, 13.8),
         "file_plz": "plz_test.csv",
         "file_dis": "districts_test.csv",
         "sources": {
