@@ -18,7 +18,7 @@ def write_info(config, label):
 
     info[label] = datetime.date.today().isoformat()
 
-    with path.open("w", encoding="utf-8") as f:
+    with path.open("w", encoding="utf-8", newline="\n") as f:
         json.dump(info, f, indent=2)
 
 
