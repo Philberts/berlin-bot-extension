@@ -94,16 +94,6 @@ pytest tests/map_exploration
 
 - **Category icons:** a different icon per category (e.g. glass for bars, film for cinemas). LGBTQ+ positive POIs could keep the rainbow
   colour with the category icon on top.
-- **FOR DATA PREPARATION: Rainbow hearts in every source** RN the downloader drops these tags because they are not in `KEEP` (`osm_downloader.py`). Fix: keep the
-  `lgbtq`, `lgbtq:*` and `gay` tags for all sources and download the datasets again. `is_lgbtq_positive()`
-  then works for every source without changes here.
--  **No bar / nightlife source:** bars, pubs and nightclubs only exist in the LGBTQ+ source (and only the
-      LGBTQ+ tagged ones), while there are general sources for cafes, restaurants and culture. Proposal for
-      `config.py`, then `python download_osm.py "Bars & nightlife"`:
-      ```python
-      "Bars & nightlife": {"tags": {"amenity": ["bar", "pub", "nightclub"]},
-                           "file": "osm_bars.csv", "subcat": "kind"},
-      ```
 -  **Sources left over from the original exercise:** Pharmacies, Supermarkets, Fast food (and the hidden
       Playgrounds, Charging stations) do not fit a queer day planner. Decide as a team which sources the app keeps.
 
@@ -121,6 +111,5 @@ context only counts POIs. After all four contexts are merged:
 - [ ] **datasets/:** delete `plz_einwohner.csv` if nothing else uses it
 - [ ] **core/chat.py**  `build_context` reads `agg` columns `Einwohner`,
       `area_km2`, `value` and the indicator `ind`, which no longer exist. New input: `ExplorationResult` + quality.
-- [ ] **Config injection:** `streamlit_view.py` still uses the `"datasets/"` path. Use the configured data
-      directory once data_preparation has it.
+- [ ] **use PreparedSource** directly instead of the tuple from core.methods.prepare_source
 - [ ] **Docs:** add `MapSelection`, `Indicator`, `MapExplorer` to the class diagram and the new terms to glossary
