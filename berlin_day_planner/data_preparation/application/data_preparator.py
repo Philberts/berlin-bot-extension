@@ -23,7 +23,11 @@ class DataPreparator:
         """Load the OSM points of the selected data source."""
         source = self._config["sources"][source_label]
 
-        return load_osm_points(source["file"])
+        return load_osm_points(
+            source["file"],
+            data_dir=self._config["data_dir"],
+            crs_geo=self._config["crs_geo"],
+        )
 
     def load_pois(self, source_label: str) -> list[POI]:
         """Load a data source as a list of POI domain objects."""
@@ -50,8 +54,19 @@ class DataPreparator:
         """Load points, assign geographical areas and check data quality."""
         source = self._config["sources"][source_label]
 
-        plz = load_areas(self._config["file_plz"], "PLZ")
-        districts = load_areas(self._config["file_dis"], "Bezirk")
+        plz = load_areas(
+            self._config["file_plz"],
+            "PLZ",
+            data_dir=self._config["data_dir"],
+            crs_geo=self._config["crs_geo"],
+        )
+
+        districts = load_areas(
+            self._config["file_dis"],
+            "Bezirk",
+            data_dir=self._config["data_dir"],
+            crs_geo=self._config["crs_geo"],
+        )
 
         points = self.load_points(source_label)
 

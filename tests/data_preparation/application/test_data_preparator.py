@@ -13,9 +13,9 @@ from berlin_day_planner.data_preparation.domain.poi import POI
 
 
 @pytest.fixture
-def source_config(tmp_path, monkeypatch):
+def source_config(tmp_path):
     """Create local datasets and configuration for data preparation."""
-    datasets = tmp_path / "datasets"
+    datasets = tmp_path / "custom_data"
     datasets.mkdir()
 
     (datasets / "osm_test.csv").write_text(
@@ -44,9 +44,9 @@ def source_config(tmp_path, monkeypatch):
         encoding="utf-8"
     )
 
-    monkeypatch.chdir(tmp_path)
-
     return {
+        "data_dir": datasets,
+        "crs_geo": "EPSG:4326",
         "crs_metric": "EPSG:25833",
         "dup_distance_m": 10,
         "berlin_lat": (52.3, 52.7),
@@ -198,7 +198,7 @@ def test_load_pois_unknown_source(source_config):
 def test_load_pois_missing_name(source_config):
     preparator = DataPreparator(source_config)
 
-    path = "datasets/osm_test.csv"
+    path = source_config["data_dir"] / "osm_test.csv"
     points = pd.read_csv(path, sep=";")
     points.loc[0, "name"] = None
     points.to_csv(path, sep=";", index=False)
@@ -211,7 +211,7 @@ def test_load_pois_missing_name(source_config):
 def test_load_pois_missing_kind(source_config):
     preparator = DataPreparator(source_config)
 
-    path = "datasets/osm_test.csv"
+    path = source_config["data_dir"] / "osm_test.csv"
     points = pd.read_csv(path, sep=";")
     points.loc[0, "kind"] = None
     points.to_csv(path, sep=";", index=False)
@@ -224,7 +224,7 @@ def test_load_pois_missing_kind(source_config):
 def test_load_pois_empty_dataset(source_config):
     preparator = DataPreparator(source_config)
 
-    path = "datasets/osm_test.csv"
+    path = source_config["data_dir"] / "osm_test.csv"
     points = pd.read_csv(path, sep=";")
     points.iloc[:0].to_csv(path, sep=";", index=False)
 
@@ -234,7 +234,7 @@ def test_load_pois_empty_dataset(source_config):
 def test_load_pois_missing_kind_column(source_config):
     preparator = DataPreparator(source_config)
 
-    path = "datasets/osm_test.csv"
+    path = source_config["data_dir"] / "osm_test.csv"
     points = pd.read_csv(path, sep=";")
     points = points.drop(columns="kind")
     points.to_csv(path, sep=";", index=False)

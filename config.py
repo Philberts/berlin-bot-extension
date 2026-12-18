@@ -1,12 +1,15 @@
+from pathlib import Path
+
 p = dict()
 
 # -----------------------------------------------------------------------------
-# Static datasets (folder "datasets/")
+# Static datasets
+p["data_dir"]       = Path(__file__).resolve().parent / "datasets"
 p["geocode"]        = "PLZ"
 p["file_plz"]       = "geodata_berlin_plz.csv"
 p["file_dis"]       = "geodata_berlin_dis.csv"
 p["file_residents"] = "plz_einwohner.csv"
-p["file_info"]      = "osm_download_info.json"     # written by download_osm.py
+p["file_info"]      = "osm_download_info.json"
 
 # -----------------------------------------------------------------------------
 # OSM data sources. The pull-down menu "Data source" is generated from this dict.

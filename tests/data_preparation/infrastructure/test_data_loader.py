@@ -8,9 +8,9 @@ from berlin_day_planner.data_preparation.infrastructure.data_loader import (
 
 
 @pytest.fixture
-def osm_csv(tmp_path, monkeypatch):
+def osm_csv(tmp_path):
     """Create a small temporary OSM dataset."""
-    datasets = tmp_path / "datasets"
+    datasets = tmp_path / "custom_data"
     datasets.mkdir()
 
     file = datasets / "osm_test.csv"
@@ -24,41 +24,55 @@ def osm_csv(tmp_path, monkeypatch):
         encoding="utf-8"
     )
 
-    monkeypatch.chdir(tmp_path)
-
-    return file.name
+    return file
 
 
 def test_load_osm_points_returns_geodataframe(osm_csv):
-    result = load_osm_points(osm_csv)
+    result = load_osm_points(
+        osm_csv.name,
+        data_dir=osm_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert isinstance(result, gpd.GeoDataFrame)
     assert result.crs.to_epsg() == 4326
 
 
 def test_load_osm_points_coordinates(osm_csv):
-    result = load_osm_points(osm_csv)
+    result = load_osm_points(
+        osm_csv.name,
+        data_dir=osm_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert result.geometry.iloc[0].x == pytest.approx(13.40)
     assert result.geometry.iloc[0].y == pytest.approx(52.52)
 
 
 def test_load_osm_points_missing_coordinates(osm_csv):
-    result = load_osm_points(osm_csv)
+    result = load_osm_points(
+        osm_csv.name,
+        data_dir=osm_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert len(result) == 2
     assert result["name"].tolist() == ["Museum A", "Cafe B"]
 
 
 def test_load_osm_points_preserves_postcode(osm_csv):
-    result = load_osm_points(osm_csv)
+    result = load_osm_points(
+        osm_csv.name,
+        data_dir=osm_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert result["addr:postcode"].iloc[0] == "01234"
 
 @pytest.fixture
-def areas_csv(tmp_path, monkeypatch):
+def areas_csv(tmp_path):
     """Create a small temporary geographical dataset."""
-    datasets = tmp_path / "datasets"
+    datasets = tmp_path / "custom_data"
     datasets.mkdir()
 
     file = datasets / "areas_test.csv"
@@ -71,20 +85,28 @@ def areas_csv(tmp_path, monkeypatch):
         encoding="utf-8"
     )
 
-    monkeypatch.chdir(tmp_path)
-
-    return file.name
+    return file
 
 
 def test_load_areas_returns_geodataframe(areas_csv):
-    result = load_areas(areas_csv, "PLZ")
+    result = load_areas(
+        areas_csv.name,
+        "PLZ",
+        data_dir=areas_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert isinstance(result, gpd.GeoDataFrame)
     assert result.crs.to_epsg() == 4326
 
 
 def test_load_areas_dissolves_polygons(areas_csv):
-    result = load_areas(areas_csv, "PLZ")
+    result = load_areas(
+        areas_csv.name,
+        "PLZ",
+        data_dir=areas_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert len(result) == 2
 
@@ -95,13 +117,44 @@ def test_load_areas_dissolves_polygons(areas_csv):
 
 
 def test_load_areas_returns_expected_columns(areas_csv):
-    result = load_areas(areas_csv, "PLZ")
+    result = load_areas(
+        areas_csv.name,
+        "PLZ",
+        data_dir=areas_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert result.columns.tolist() == ["PLZ", "geometry"]
 
 
 def test_load_areas_supports_districts(areas_csv):
-    result = load_areas(areas_csv, "Bezirk")
+    result = load_areas(
+        areas_csv.name,
+        "Bezirk",
+        data_dir=areas_csv.parent,
+        crs_geo="EPSG:4326",
+    )
 
     assert len(result) == 2
     assert set(result["Bezirk"]) == {"Neukoelln", "Kreuzberg"}
+
+
+def test_load_osm_points_uses_configured_crs(osm_csv):
+    result = load_osm_points(
+        osm_csv.name,
+        data_dir=osm_csv.parent,
+        crs_geo="EPSG:4258",
+    )
+
+    assert result.crs.to_epsg() == 4258
+
+
+def test_load_areas_uses_configured_crs(areas_csv):
+    result = load_areas(
+        areas_csv.name,
+        "PLZ",
+        data_dir=areas_csv.parent,
+        crs_geo="EPSG:4258",
+    )
+
+    assert result.crs.to_epsg() == 4258

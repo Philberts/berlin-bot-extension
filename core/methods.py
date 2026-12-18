@@ -37,9 +37,13 @@ from berlin_day_planner.map_exploration.domain.filters import (
 # =============================================================================
 
 @st.cache_data
-def load_osm_points(file):
-    """Load and cache OSM points for the Streamlit application."""
-    return _load_osm_points(file)
+def load_osm_points(file, *, data_dir, crs_geo):
+    """Load and cache OSM points using explicit configuration."""
+    return _load_osm_points(
+        file,
+        data_dir=data_dir,
+        crs_geo=crs_geo,
+    )
 
 
 def load_day_planner_places(pdict):
@@ -47,7 +51,11 @@ def load_day_planner_places(pdict):
     frames = []
     for label in ("LGBTQ+ places", "Culture"):
         cfg = pdict["sources"][label]
-        frame = load_osm_points(cfg["file"]).copy()
+        frame = load_osm_points(
+            cfg["file"],
+            data_dir=pdict["data_dir"],
+            crs_geo=pdict["crs_geo"],
+        ).copy()
         frame["source"] = label
         frames.append(frame)
 
