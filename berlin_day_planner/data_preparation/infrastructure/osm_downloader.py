@@ -73,12 +73,19 @@ def transform_osm_features(gdf, cfg, *, crs_metric, crs_geo):
         if col not in gdf.columns:
             gdf[col] = pd.NA
 
+    # Preserve LGBTQ+ metadata across all data sources.
+    lgbtq_tags = [
+        col for col in gdf.columns
+        if col in ("lgbtq", "gay") or col.startswith("lgbtq:")
+    ]
+
     # Select output columns.
     cols = (
         ["osm_type", "osm_id", "name", "lat", "lon"]
         + KEEP
         + [cfg["subcat"]]
         + list(cfg["tags"])
+        + lgbtq_tags
     )
 
     cols = list(dict.fromkeys(cols))

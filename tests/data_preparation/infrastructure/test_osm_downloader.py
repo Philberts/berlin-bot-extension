@@ -83,6 +83,46 @@ def osm_features():
 
 
 @pytest.fixture
+def general_source_config():
+    """Configure a source without LGBTQ+ search criteria."""
+    return {
+        "tags": {
+            "amenity": ["cafe", "bar"],
+            "tourism": "museum",
+            "shop": "books",
+        },
+        "file": "osm_general_test.csv",
+        "subcat": "kind",
+    }
+
+
+@pytest.fixture
+def osm_features_with_lgbtq_tags(osm_features):
+    """Simulate OSM features with additional LGBTQ+ metadata."""
+    features = osm_features.copy()
+
+    features["gay"] = [
+        "yes", None, "no", None, "yes"
+    ]
+
+    features["lgbtq:gay"] = [
+        "yes", "yes", "no", None, "yes"
+    ]
+
+    features["lgbtq:lesbian"] = [
+        "welcome", None, "no", None, "welcome"
+    ]
+
+    features["lgbtq:custom"] = [
+        "yes", None, None, None, "yes"
+    ]
+
+    features["unrelated_tag"] = "irrelevant"
+
+    return features
+
+
+@pytest.fixture
 def download_options(tmp_path):
     """Provide an isolated directory and explicit CRS configuration."""
     data_dir = tmp_path / "custom_data"
@@ -428,3 +468,120 @@ def test_transform_osm_features_uses_configured_metric_crs(
     assert museum["lat"] == pytest.approx(
         expected.y, abs=1e-8, rel=0
     )
+
+
+def test_transform_preserves_base_lgbtq_tags(
+    osm_features_with_lgbtq_tags, general_source_config
+):
+    result = transform_osm_features(
+        osm_features_with_lgbtq_tags,
+        general_source_config,
+        crs_metric="EPSG:25833",
+        crs_geo="EPSG:4326",
+    )
+
+    assert "lgbtq" in result.columns
+    assert "gay" in result.columns
+
+
+def test_transform_preserves_all_lgbtq_subtags(
+    osm_features_with_lgbtq_tags, general_source_config
+):
+    result = transform_osm_features(
+        osm_features_with_lgbtq_tags,
+        general_source_config,
+        crs_metric="EPSG:25833",
+        crs_geo="EPSG:4326",
+    )
+
+    expected_tags = {
+        "lgbtq:gay",
+        "lgbtq:lesbian",
+        "lgbtq:custom",
+    }
+
+    assert expected_tags.issubset(result.columns)
+
+
+def test_transform_preserves_lgbtq_tag_values(
+    osm_features_with_lgbtq_tags, general_source_config
+):
+    result = transform_osm_features(
+        osm_features_with_lgbtq_tags,
+        general_source_config,
+        crs_metric="EPSG:25833",
+        crs_geo="EPSG:4326",
+    ).set_index("name")
+
+    assert result.loc["Cafe A", "lgbtq"] == "welcome"
+    assert result.loc["Cafe A", "gay"] == "yes"
+    assert result.loc["Cafe A", "lgbtq:lesbian"] == "welcome"
+
+    assert result.loc["Bar C", "lgbtq"] == "no"
+    assert result.loc["Bar C", "gay"] == "no"
+
+    assert pd.isna(result.loc["Shop D", "lgbtq"])
+    assert pd.isna(result.loc["Shop D", "gay"])
+
+
+def test_transform_preserves_general_source_objects(
+    osm_features_with_lgbtq_tags, general_source_config
+):
+    result = transform_osm_features(
+        osm_features_with_lgbtq_tags,
+        general_source_config,
+        crs_metric="EPSG:25833",
+        crs_geo="EPSG:4326",
+    )
+
+    assert len(result) == 4
+
+    assert set(result["name"]) == {
+        "Cafe A",
+        "Museum B",
+        "Bar C",
+        "Shop D",
+    }
+
+    assert "unrelated_tag" not in result.columns
+
+
+def test_download_source_saves_lgbtq_tags_for_general_source(
+    monkeypatch,
+    osm_features_with_lgbtq_tags,
+    general_source_config,
+    download_options,
+):
+    def fake_fetch(place, tags):
+        assert tags == general_source_config["tags"]
+        return osm_features_with_lgbtq_tags.copy()
+
+    monkeypatch.setattr(
+        osm_downloader.ox,
+        "features_from_place",
+        fake_fetch,
+    )
+
+    download_source(
+        "General test source",
+        general_source_config,
+        **download_options,
+    )
+
+    result = pd.read_csv(
+        download_options["data_dir"] / general_source_config["file"],
+        sep=";",
+    ).set_index("name")
+
+    expected_tags = {
+        "lgbtq",
+        "gay",
+        "lgbtq:gay",
+        "lgbtq:lesbian",
+        "lgbtq:custom",
+    }
+
+    assert expected_tags.issubset(result.columns)
+    assert result.loc["Cafe A", "lgbtq"] == "welcome"
+    assert result.loc["Bar C", "gay"] == "no"
+    assert pd.isna(result.loc["Shop D", "lgbtq"])
