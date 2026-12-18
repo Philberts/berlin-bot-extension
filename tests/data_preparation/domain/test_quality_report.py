@@ -1,4 +1,4 @@
-
+from dataclasses import FrozenInstanceError, is_dataclass
 import geopandas as gpd
 import pandas as pd
 import pytest
@@ -78,6 +78,17 @@ def report(points, areas, quality_config):
         subcat="cuisine",
         **quality_config,
     ).to_dataframe()
+
+
+@pytest.fixture
+def quality_report(points, areas, quality_config):
+    """Generate a quality report as a domain object."""
+    return QualityReport.generate(
+        points,
+        areas,
+        subcat="cuisine",
+        **quality_config,
+    )
 
 
 def test_quality_report_structure(report):
@@ -197,3 +208,64 @@ def test_quality_report_uses_configured_geographical_bounds(
     results = result.set_index("Check")["Result"]
 
     assert results["Implausible coordinates"] == "0"
+
+
+def test_quality_report_is_dataclass(quality_report):
+    assert is_dataclass(quality_report)
+
+
+def test_quality_report_stores_object_metrics(quality_report):
+    assert quality_report.n_objects == 6
+    assert quality_report.n_without_name == 1
+    assert quality_report.subcategory == "cuisine"
+    assert quality_report.n_without_subcategory == 2
+
+
+def test_quality_report_stores_geographical_metrics(quality_report):
+    assert quality_report.n_near_duplicates == 1
+    assert quality_report.dup_distance_m == 10
+    assert quality_report.n_outside_plz == 1
+    assert quality_report.n_implausible_coordinates == 1
+
+
+def test_quality_report_stores_postcode_metrics(quality_report):
+    assert quality_report.n_with_postcode == 4
+    assert quality_report.n_comparable_postcodes == 4
+    assert quality_report.n_matching_postcodes == 3
+
+
+def test_quality_report_stores_area_metrics(quality_report):
+    assert quality_report.n_plz_areas == 3
+    assert quality_report.n_empty_plz_areas == 1
+
+
+def test_quality_report_is_immutable(quality_report):
+    with pytest.raises(FrozenInstanceError):
+        quality_report.n_objects = 100
+
+
+def test_quality_report_has_value_equality(
+    quality_report, points, areas, quality_config
+):
+    another_report = QualityReport.generate(
+        points,
+        areas,
+        subcat="cuisine",
+        **quality_config,
+    )
+
+    assert quality_report == another_report
+    assert quality_report is not another_report
+
+
+def test_quality_report_stores_optional_subcategory_metrics(
+    points, areas, quality_config
+):
+    result = QualityReport.generate(
+        points,
+        areas,
+        **quality_config,
+    )
+
+    assert result.subcategory is None
+    assert result.n_without_subcategory is None
