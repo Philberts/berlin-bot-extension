@@ -14,17 +14,19 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import streamlit as st
 
 from config import pdict
-from core.methods import prepare_source, _download_date      # old data preparation, until the merge
 
 from berlin_day_planner.map_exploration.presentation.streamlit_view import (
     render_map_exploration,
 )
 
+from core.methods import prepare_source
+from berlin_day_planner.data_preparation.infrastructure.download_metadata import download_date
+
 
 st.set_page_config(page_title="Map exploration (preview)", layout="wide")
 st.title("Map exploration (preview)")
 
-result = render_map_exploration(pdict, prepare_source, _download_date)
+result = render_map_exploration(pdict, prepare_source, download_date)
 
 # what the chat assistant would receive
 if result is not None:
