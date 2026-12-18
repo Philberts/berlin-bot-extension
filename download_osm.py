@@ -26,5 +26,12 @@ if __name__ == "__main__":
     labels = sys.argv[1:] or list(pdict["sources"].keys())
 
     for label in labels:
-        download_source(label, pdict["sources"][label])
+        download_source(
+            label,
+            pdict["sources"][label],
+            data_dir=pdict["data_dir"],
+            crs_metric=pdict["crs_metric"],
+            crs_geo=pdict["crs_geo"],
+        )
+
         write_info(pdict, label)

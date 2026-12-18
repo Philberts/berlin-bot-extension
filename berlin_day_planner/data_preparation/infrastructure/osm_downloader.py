@@ -1,10 +1,10 @@
 
 """Download and transform OpenStreetMap geographical features."""
 
+from pathlib import Path
+
 import pandas as pd
 import osmnx as ox
-
-from config import pdict
 
 
 KEEP = [
@@ -27,7 +27,7 @@ def fetch_osm_features(cfg):
     )
 
 
-def transform_osm_features(gdf, cfg):
+def transform_osm_features(gdf, cfg, *, crs_metric, crs_geo):
     """Transform OSM features into a clean tabular dataset."""
 
     # Convert the OSM index into identifier columns.
@@ -60,9 +60,9 @@ def transform_osm_features(gdf, cfg):
     # Convert each geometry into a representative point.
     centroids = (
         gdf.geometry
-        .to_crs(pdict["crs_metric"])
+        .to_crs(crs_metric)
         .centroid
-        .to_crs(pdict["crs_geo"])
+        .to_crs(crs_geo)
     )
 
     gdf["lat"] = centroids.y
@@ -89,23 +89,37 @@ def transform_osm_features(gdf, cfg):
     )
 
 
-def save_osm_features(df, cfg):
+def save_osm_features(df, cfg, *, data_dir):
     """Save transformed OSM features to a local CSV file."""
+
+    path = Path(data_dir) / cfg["file"]
+
     df.to_csv(
-        "datasets/" + cfg["file"],
+        path,
         sep=";",
         index=False,
         encoding="utf-8",
     )
 
 
-def download_source(label, cfg):
+def download_source(label, cfg, *, data_dir, crs_metric, crs_geo):
     """Coordinate the download, transformation and storage of OSM data."""
 
     print("Downloading:", label, cfg["tags"])
 
     features = fetch_osm_features(cfg)
-    df = transform_osm_features(features, cfg)
-    save_osm_features(df, cfg)
 
-    print("Saved", len(df), "objects to datasets/" + cfg["file"])
+    df = transform_osm_features(
+        features,
+        cfg,
+        crs_metric=crs_metric,
+        crs_geo=crs_geo,
+    )
+
+    save_osm_features(
+        df,
+        cfg,
+        data_dir=data_dir,
+    )
+
+    print("Saved", len(df), "objects to", Path(data_dir) / cfg["file"])
