@@ -3,8 +3,7 @@
 The only module of this context that imports Streamlit.
 Not wired into the app yet, see README.md (TODO after merge).
 """
-
-import os
+from pathlib import Path
 
 import streamlit as st
 from streamlit_folium import st_folium
@@ -25,10 +24,11 @@ def render_map_exploration(pdict, prepare_source, download_date, overlays=()):
     visible = [k for k, v in pdict["sources"].items() if v.get("show", True)]
     source_label = st.sidebar.selectbox("Data source", visible)
     source = pdict["sources"][source_label]
+    source_path = Path(pdict["data_dir"]) / source["file"]
 
-    if not os.path.exists("datasets/" + source["file"]):
+    if not source_path.exists():
         st.error(
-            "File datasets/" + source["file"] + " not found. Run:  "
+            "File " + str(source_path) + " not found. Run:  "
             'python download_osm.py "' + source_label + '"'
         )
         return None
