@@ -1,3 +1,4 @@
+from dataclasses import is_dataclass
 
 import geopandas as gpd
 import pandas as pd
@@ -11,6 +12,13 @@ from berlin_day_planner.data_preparation.application.data_preparator import (
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 
+from berlin_day_planner.data_preparation.domain.quality_report import (
+    QualityReport,
+)
+
+from berlin_day_planner.data_preparation.application.prepared_source import (
+    PreparedSource,
+)
 
 @pytest.fixture
 def source_config(tmp_path):
@@ -72,16 +80,14 @@ def prepared_source(source_config):
 
 
 def test_prepare_source_returns_expected_types(prepared_source):
-    points, plz, districts, quality = prepared_source
-
-    assert isinstance(points, gpd.GeoDataFrame)
-    assert isinstance(plz, gpd.GeoDataFrame)
-    assert isinstance(districts, gpd.GeoDataFrame)
-    assert isinstance(quality, pd.DataFrame)
+    assert isinstance(prepared_source.points, gpd.GeoDataFrame)
+    assert isinstance(prepared_source.plz, gpd.GeoDataFrame)
+    assert isinstance(prepared_source.districts, gpd.GeoDataFrame)
+    assert isinstance(prepared_source.quality, QualityReport)
 
 
 def test_prepare_source_assigns_geographical_areas(prepared_source):
-    points, _, _, _ = prepared_source
+    points = prepared_source.points
 
     assert points.loc[0, "PLZ"] == 10999
     assert points.loc[0, "Bezirk"] == "Kreuzberg"
@@ -91,7 +97,7 @@ def test_prepare_source_assigns_geographical_areas(prepared_source):
 
 
 def test_prepare_source_preserves_unmatched_points(prepared_source):
-    points, _, _, _ = prepared_source
+    points = prepared_source.points
 
     assert len(points) == 3
     assert pd.isna(points.loc[2, "PLZ"])
@@ -99,16 +105,17 @@ def test_prepare_source_preserves_unmatched_points(prepared_source):
 
 
 def test_prepare_source_returns_areas(prepared_source):
-    _, plz, districts, _ = prepared_source
+    plz = prepared_source.plz
+    districts = prepared_source.districts
 
     assert set(plz["PLZ"]) == {10999, 12043}
     assert set(districts["Bezirk"]) == {"Kreuzberg", "Neukoelln"}
 
 
 def test_prepare_source_generates_quality_report(prepared_source):
-    _, _, _, quality = prepared_source
+    quality = prepared_source.quality
 
-    results = quality.set_index("Check")["Result"]
+    results = quality.to_dataframe().set_index("Check")["Result"]
 
     assert results["Number of objects"] == "3"
     assert results["Points outside all PLZ areas"] == "1"
@@ -243,3 +250,21 @@ def test_load_pois_missing_kind_column(source_config):
 
     assert len(pois) == 3
     assert all(poi.kind == "" for poi in pois)
+
+
+def test_prepare_source_returns_dataclass(prepared_source):
+    assert is_dataclass(prepared_source)
+
+
+def test_prepare_source_returns_prepared_source_instance(prepared_source):
+    assert isinstance(prepared_source, PreparedSource)
+
+
+def test_prepare_source_exposes_numerical_quality_metrics(prepared_source):
+    quality = prepared_source.quality
+
+    assert quality.n_objects == 3
+    assert quality.n_outside_plz == 1
+    assert quality.n_implausible_coordinates == 1
+    assert quality.subcategory == "kind"
+    assert quality.n_without_subcategory == 0

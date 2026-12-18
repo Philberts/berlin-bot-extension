@@ -189,10 +189,16 @@ def make_map(gdf_points, gdf_agg, maptype, key="PLZ", colors=("yellow", "red"), 
 # =============================================================================
 @st.cache_data(show_spinner="Loading data and assigning areas ...")
 def prepare_source(label, pdict):
-    """Prepare a data source for the Streamlit application."""
+    """Adapt prepared data to the legacy Streamlit interface."""
     preparator = DataPreparator(pdict)
+    prepared = preparator.prepare_source(label)
 
-    return preparator.prepare_source(label)
+    return (
+        prepared.points,
+        prepared.plz,
+        prepared.districts,
+        prepared.quality.to_dataframe(),
+    )
 
 
 def render_day_planner(pdict):

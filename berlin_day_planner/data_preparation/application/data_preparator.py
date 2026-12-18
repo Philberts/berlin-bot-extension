@@ -1,5 +1,6 @@
-
 """Coordinate the preparation of OSM data sources."""
+
+import pandas as pd
 
 from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_osm_points,
@@ -10,7 +11,9 @@ from berlin_day_planner.data_preparation.domain.quality_report import (
     QualityReport,
 )
 from berlin_day_planner.data_preparation.domain.poi import POI
-import pandas as pd
+from berlin_day_planner.data_preparation.application.prepared_source import (
+    PreparedSource,
+)
 
 
 class DataPreparator:
@@ -50,7 +53,7 @@ class DataPreparator:
 
         return pois
 
-    def prepare_source(self, source_label: str):
+    def prepare_source(self, source_label: str) -> PreparedSource:
         """Load points, assign geographical areas and check data quality."""
         source = self._config["sources"][source_label]
 
@@ -83,4 +86,9 @@ class DataPreparator:
             berlin_lon=self._config["berlin_lon"],
         )
 
-        return points, plz, districts, quality.to_dataframe()
+        return PreparedSource(
+            points=points,
+            plz=plz,
+            districts=districts,
+            quality=quality,
+        )
