@@ -1,386 +1,55 @@
-
 # Data Preparation
 
-## 1. Responsibility
+## 1. Scope and Responsibilities
 
-The Data Preparation bounded context is responsible for acquiring,
-loading, transforming and checking OpenStreetMap (OSM) data before
-making it available to other bounded contexts.
+The Data Preparation bounded context acquires, transforms, loads and validates OpenStreetMap (OSM) data for Map Exploration and Day Planning.
 
-Its main responsibilities are:
+Its responsibilities include:
 
-- Download OSM data independently of the Streamlit application.
-- Transform OSM geographical features into local CSV datasets.
-- Load POIs and geographical area geometries.
-- Assign postal codes (PLZ) and districts (Bezirk) to POIs.
-- Generate data quality reports.
-- Provide prepared data to Map Exploration and Day Planning.
-- Maintain download metadata.
+- Downloading OSM features and storing them as local CSV datasets.
+- Loading POIs and geographical area geometries.
+- Assigning postal codes (PLZ) and districts (Bezirk) to POIs.
+- Generating structured data quality reports.
+- Providing prepared geographical data and POI domain objects.
+- Maintaining download metadata.
 
-The Streamlit application does not need to access the OSM API
-during normal operation.
+Normal Streamlit operation does not require external OSM API requests.
 
 ## 2. Architecture
 
-The bounded context is organised into three layers following
-a pragmatic Domain-Driven Design (DDD) approach.
+The bounded context follows a pragmatic Domain-Driven Design (DDD) approach.
 
 | Layer | Responsibility |
 |---|---|
-| Domain | Domain models and geographical processing logic. |
-| Application | Coordination of data loading and preparation. |
-| Infrastructure | External API access, CSV persistence and metadata management. |
-
-### Package structure
+| Domain | Domain models, spatial assignment and quality metrics. |
+| Application | Coordination of data preparation workflows. |
+| Infrastructure | External API access, CSV loading, persistence and metadata. |
 
 ```text
 data_preparation/
-├── README.md
-├── __init__.py
 ├── application/
-│   ├── __init__.py
-│   └── data_preparator.py
+│   ├── data_preparator.py
+│   └── prepared_source.py
 ├── domain/
-│   ├── __init__.py
 │   ├── poi.py
 │   ├── quality_report.py
 │   └── spatial.py
-└── infrastructure/
-    ├── __init__.py
-    ├── data_loader.py
-    ├── download_metadata.py
-    └── osm_downloader.py
+├── infrastructure/
+│   ├── data_loader.py
+│   ├── download_metadata.py
+│   └── osm_downloader.py
+└── README.md
 ```
 
-### Component diagram
-
-```mermaid
-flowchart TD
-    UI["Streamlit / core.methods"]
-    CLI["download_osm.py"]
-
-    subgraph DP["Data Preparation"]
-        subgraph APP["Application"]
-            PREP["DataPreparator"]
-        end
-
-        subgraph DOM["Domain"]
-            POI["POI"]
-            QR["QualityReport"]
-            SP["Spatial assignment"]
-        end
-
-        subgraph INF["Infrastructure"]
-            DL["Data Loader"]
-            OD["OSM Downloader"]
-            MD["Download Metadata"]
-        end
-    end
-
-    CSV[("Local CSV datasets")]
-    JSON[("Download metadata JSON")]
-    OSM["OpenStreetMap API"]
-
-    UI --> PREP
-    UI --> MD
-    UI -.->|"Legacy Day Planning access"| DL
-
-    PREP --> POI
-    PREP --> QR
-    PREP --> SP
-    PREP --> DL
-
-    CLI --> OD
-    CLI --> MD
-
-    DL --> CSV
-    OD --> OSM
-    OD --> CSV
-    MD --> JSON
-```
-
-Streamlit-specific caching remains outside the Data Preparation
-package. This allows its components to be used independently
-of the user interface.
-
-## 3. Domain Layer
-
-### 3.1 POI
-
-Module: `domain/poi.py`
-
-The `POI` class represents an individual OpenStreetMap point
-of interest.
-
-It is implemented as a Python dataclass.
-
-| Attribute | Type | Description |
-|---|---|---|
-| osm_type | str | OSM element type, such as node, way or relation. |
-| osm_id | str | OSM element identifier. |
-| name | str | Name of the place. |
-| kind | str | Category or type of place. |
-| lat | float | Latitude. |
-| lon | float | Longitude. |
-| place_id | str | Derived composite OSM identifier. |
-
-#### Identity
-
-An OSM identifier alone is not sufficient to uniquely identify
-an object because different element types can share the same ID.
-
-The composite identifier is defined as:
-
-```python
-place_id = f"{osm_type}:{osm_id}"
-```
-
-Examples:
-
-```text
-node:12345
-way:12345
-relation:12345
-```
-
-These represent three different OSM objects.
-
-The `place_id` property provides a consistent identifier for
-downstream consumers, particularly Day Planning.
-
-The class currently represents a minimal domain model.
-Additional attributes can be introduced when required by
-other bounded contexts.
-
-### 3.2 QualityReport
-
-Module: `domain/quality_report.py`
-
-The `QualityReport` class encapsulates the generation and
-representation of data quality checks.
-
-Public methods:
-
-| Method | Responsibility |
-|---|---|
-| `generate(gdf_points, gdf_areas, subcat=None)` | Generate a quality report from prepared geographical data. |
-| `to_dataframe()` | Convert the report into a pandas DataFrame. |
-
-The report includes the following checks:
-
-- Number of objects.
-- Objects without a name.
-- Objects without the selected subcategory, when applicable.
-- Near-duplicate pairs with the same name.
-- Points outside all PLZ areas.
-- Implausible geographical coordinates.
-- Availability of address postal codes.
-- Agreement between address postal codes and spatially assigned PLZ.
-- PLZ areas without any object.
-
-Distance thresholds and geographical boundaries are obtained
-from the project configuration.
-
-The `generate()` class method provides a named constructor
-for creating a report from geographical data.
-
-The `to_dataframe()` method preserves compatibility with
-the existing Streamlit presentation.
-
-### 3.3 Spatial Assignment
-
-Module: `domain/spatial.py`
-
-```python
-assign_area(gdf_points, gdf_areas, key)
-```
-
-Assigns geographical areas to POIs using a spatial left join
-with the `within` predicate.
-
-The function:
-
-- Preserves points without a matching geographical area.
-- Keeps the first match when multiple polygons contain a point.
-- Removes the temporary spatial join index.
-- Supports both PLZ and Bezirk assignments.
-
-Points located exactly on a polygon boundary are not considered
-inside that polygon by the `within` predicate.
-
-This operation remains a standalone function because it does
-not require an independent object or persistent internal state.
-
-## 4. Application Layer
-
-### DataPreparator
-
-Module: `application/data_preparator.py`
-
-The `DataPreparator` class coordinates the data preparation
-workflow and provides an entry point for downstream consumers.
-
-The project configuration is passed through its constructor.
-
-```python
-from config import pdict
-
-from berlin_day_planner.data_preparation.application.data_preparator import (
-    DataPreparator,
-)
-
-preparator = DataPreparator(pdict)
-```
-
-### Public interface
-
-| Method | Return value |
-|---|---|
-| `load_points(source_label)` | GeoDataFrame containing the source POIs. |
-| `load_pois(source_label)` | List of POI domain objects. |
-| `prepare_source(source_label)` | Tuple containing prepared points, PLZ geometries, district geometries and a quality report DataFrame. |
-
-### Data preparation workflow
-
-```mermaid
-flowchart TD
-    A["prepare_source(source_label)"]
-    B["Load PLZ geometries"]
-    C["Load district geometries"]
-    D["Load OSM points"]
-    E["Assign PLZ"]
-    F["Assign Bezirk"]
-    G["Generate QualityReport"]
-    H["Convert report to DataFrame"]
-    I["Return prepared datasets"]
-
-    A --> B --> C --> D --> E --> F --> G --> H --> I
-```
-
-The existing return structure of `prepare_source()` has been
-preserved to avoid breaking the Streamlit application.
-
-### Example: Map Exploration
-
-```python
-points, plz, districts, quality = preparator.prepare_source(
-    "Culture"
-)
-```
-
-The returned objects can be used for map visualisation,
-category filtering and data quality reporting.
-
-### Example: Day Planning
-
-```python
-pois = preparator.load_pois("LGBTQ+ places")
-
-for poi in pois:
-    print(poi.place_id, poi.name)
-```
-
-The `load_pois()` method converts geographical records into
-POI domain objects.
-
-Missing names are represented as `"Unnamed place"`.
-Missing categories are represented as empty strings.
-
-This method provides a domain-oriented interface without
-replacing the existing GeoDataFrame-based interfaces.
-
-Deduplication across multiple data sources is not performed
-by this method.
-
-## 5. Infrastructure Layer
-
-### 5.1 Data Loader
-
-Module: `infrastructure/data_loader.py`
-
-| Function | Responsibility |
-|---|---|
-| `load_osm_points(file)` | Load OSM CSV data into a GeoDataFrame. |
-| `load_areas(file, key)` | Load and dissolve geographical polygons by area identifier. |
-
-The loader preserves the existing geographical processing
-behaviour, including:
-
-- Semicolon-separated CSV input.
-- Removal of POIs with missing coordinates.
-- Preservation of leading zeros in address postal codes.
-- Conversion of longitude and latitude into point geometries.
-- Conversion of WKT geometries into geographical polygons.
-- Dissolution of polygons sharing the same area identifier.
-
-### 5.2 OSM Downloader
-
-Module: `infrastructure/osm_downloader.py`
-
-The OSM downloading workflow has been separated into
-independent operations.
-
-| Function | Responsibility |
-|---|---|
-| `fetch_osm_features(cfg)` | Retrieve geographical features through OSMnx. |
-| `transform_osm_features(gdf, cfg)` | Transform OSM features into a clean tabular dataset. |
-| `save_osm_features(df, cfg)` | Persist transformed data as a local CSV file. |
-| `download_source(label, cfg)` | Coordinate fetching, transformation and persistence. |
-
-The transformation preserves the original behaviour:
-
-- Extraction of OSM element types and identifiers.
-- Filtering of negative or missing LGBTQ+ tags when configured.
-- Derivation of the `kind` attribute.
-- Conversion of geographical features into representative points.
-- Addition of missing output columns.
-- Deduplication using OSM type and identifier.
-
-The original `download_osm.py` script remains the command-line
-entry point.
-
-```bash
-# Download all configured sources
-python download_osm.py
-
-# Download a single source
-python download_osm.py Culture
-```
-
-These commands perform real external API requests and update
-local datasets.
-
-### 5.3 Download Metadata
-
-Module: `infrastructure/download_metadata.py`
-
-| Function | Responsibility |
-|---|---|
-| `write_info(config, label)` | Store the download date of a source. |
-| `download_date(config, label)` | Retrieve the recorded download date. |
-
-Download dates are stored in the configured JSON file.
-
-When no date is available for a source, the reader returns
-`"unknown"`.
-
-The metadata is shared between the download script and
-the Streamlit application.
-
-## 6. Class Diagram
-
-The following diagram represents the classes implemented
-within the Data Preparation bounded context.
+### Class Diagram
 
 ```mermaid
 classDiagram
-    direction TB
-
     class DataPreparator {
         -dict _config
         +load_points(source_label) GeoDataFrame
         +load_pois(source_label) list~POI~
-        +prepare_source(source_label) tuple
+        +prepare_source(source_label) PreparedSource
     }
 
     class POI {
@@ -393,223 +62,160 @@ classDiagram
         +place_id str
     }
 
+    class PreparedSource {
+        +GeoDataFrame points
+        +GeoDataFrame plz
+        +GeoDataFrame districts
+        +QualityReport quality
+    }
+
     class QualityReport {
-        -list _rows
-        +generate(gdf_points, gdf_areas, subcat)$ QualityReport
+        <<Value Object>>
+        +int n_objects
+        +int n_without_name
+        +int n_near_duplicates
+        +int n_outside_plz
+        +int n_implausible_coordinates
+        +generate() QualityReport
         +to_dataframe() DataFrame
     }
 
     DataPreparator ..> POI : creates
+    DataPreparator ..> PreparedSource : returns
     DataPreparator ..> QualityReport : generates
+    PreparedSource --> QualityReport : contains
 ```
 
-The diagram extends the shared project class diagram with
-the implemented `QualityReport` class and the composite
-OSM identity of `POI`.
+The diagram shows the main interfaces and selected quality metrics. Infrastructure operations and spatial assignment remain standalone functions.
 
-Infrastructure operations and spatial assignment remain
-functions rather than additional classes.
+## 3. Domain Models and Design Decisions
 
-## 7. Design Decisions
+- **POI:** Dataclass representing an OSM place. Its composite identity, `place_id = f"{osm_type}:{osm_id}"`, distinguishes nodes, ways and relations sharing the same numeric identifier.
+- **QualityReport:** Immutable Value Object implemented as a frozen dataclass. It stores numerical quality metrics and uses `to_dataframe()` exclusively for presentation formatting.
+- **PreparedSource:** Application-layer Data Transfer Object (DTO) containing prepared points, PLZ geometries, district geometries and a QualityReport.
+- **Spatial assignment:** Stateless function using a spatial left join with the `within` predicate. Unmatched points are preserved.
 
-### Separation of Concerns
+Key design decisions:
 
-Data loading, geographical processing, quality reporting,
-external API access and persistence have been separated
-into dedicated modules.
+- **Separation of Concerns and SRP:** Loading, transformation, spatial assignment, quality reporting and persistence have independent responsibilities.
+- **Configuration Injection:** Configuration is passed explicitly to application, domain and infrastructure components. Dataset paths and geographical parameters are configurable.
+- **Facade-like Interface:** DataPreparator provides a simplified entry point for downstream consumers.
+- **Named Constructor:** `QualityReport.generate()` creates a report from geographical data.
+- **Backward Compatibility:** Streamlit caching and legacy return-format adapters remain outside the bounded context.
+- **Minimal Abstraction:** Stateless operations remain functions rather than unnecessary classes.
 
-### Single Responsibility Principle
+## 4. Public Interfaces
 
-Classes and functions have been assigned focused
-responsibilities.
+### Application
 
-For example, the OSM downloader separates fetching,
-transformation and persistence.
+```python
+from config import pdict
+from berlin_day_planner.data_preparation.application.data_preparator import (
+    DataPreparator,
+)
 
-### Configuration Injection
+preparator = DataPreparator(pdict)
 
-The `DataPreparator` receives its configuration through
-its constructor instead of obtaining the complete
-configuration internally.
+# Map Exploration
+prepared = preparator.prepare_source("Culture")
+points = prepared.points
+plz = prepared.plz
+districts = prepared.districts
+quality = prepared.quality.to_dataframe()
 
-Some lower-level geographical operations still use
-the shared project configuration.
-
-### Facade-like Application Interface
-
-`DataPreparator` provides a simplified interface to
-multiple data preparation operations.
-
-Consumers do not need to coordinate data loading,
-spatial assignment and quality reporting individually.
-
-### Named Constructor
-
-`QualityReport.generate()` creates a report from
-geographical data through a class method.
-
-### Extract Function and Extract Class
-
-Existing functionality has been progressively extracted
-from `core/methods.py` and `download_osm.py` into dedicated
-functions, classes and modules.
-
-### Backward Compatibility
-
-Existing application interfaces and return structures
-have been preserved wherever possible.
-
-Temporary compatibility functions remain where required
-by the current Streamlit application or other bounded
-contexts.
-
-### Avoiding Unnecessary Abstraction
-
-Standalone functions are retained when no object state
-or independent lifecycle is required.
-
-Design patterns have been considered, but additional
-abstractions have not been introduced without a concrete
-design problem.
-
-## 8. Testing Strategy
-
-Existing functionality was protected using characterization
-tests before refactoring.
-
-New functionality, particularly the POI domain model and
-its integration into DataPreparator, was developed using
-the Red-Green-Refactor approach.
-
-The tests use:
-
-- pytest fixtures.
-- Small, controlled geographical datasets.
-- Temporary directories and CSV files.
-- Monkeypatching of external dependencies.
-- Mocked OSMnx responses.
-- Approximate comparisons for geographical coordinates.
-- DataFrame equality assertions.
-
-No real OSM API requests are required to execute the
-automated test suite.
-
-### Test structure
-
-```text
-tests/data_preparation/
-├── application/
-│   └── test_data_preparator.py
-├── domain/
-│   ├── test_poi.py
-│   ├── test_quality_report.py
-│   └── test_spatial.py
-└── infrastructure/
-    ├── test_data_loader.py
-    ├── test_download_metadata.py
-    └── test_osm_downloader.py
+# Day Planning
+pois = preparator.load_pois("LGBTQ+ places")
 ```
 
-### Test distribution by component
+`load_points()` returns a GeoDataFrame, `load_pois()` returns domain objects, and `prepare_source()` returns a PreparedSource DTO after geographical assignment and quality reporting.
 
-| Component | Number of tests |
-|---|---:|
-| DataPreparator | 17 |
-| POI | 4 |
-| QualityReport | 10 |
-| Spatial assignment | 5 |
-| Data Loader | 8 |
-| Download Metadata | 7 |
-| OSM Downloader | 11 |
-| **Data Preparation total** | **62** |
-| Existing Map Exploration tests | 8 |
-| **Project total** | **70** |
+Missing POI names become `"Unnamed place"` and missing `kind` values become empty strings.
 
-### Running the tests
+### Infrastructure
 
-From the repository root:
+| Module | Public operations |
+|---|---|
+| `data_loader` | `load_osm_points()`, `load_areas()` |
+| `osm_downloader` | `fetch_osm_features()`, `transform_osm_features()`, `save_osm_features()`, `download_source()` |
+| `download_metadata` | `write_info()`, `download_date()` |
+
+The downloader separates external API requests, data transformation and CSV persistence.
 
 ```bash
-# Install development dependencies
+# Download all configured sources
+python download_osm.py
+
+# Download a specific source
+python download_osm.py "Bars & nightlife"
+```
+
+These commands perform real API requests and update local datasets and download metadata.
+
+## 5. Data Sources and Quality
+
+The downloader preserves `lgbtq`, `gay` and all available `lgbtq:*` tags across every source, including missing and negative values where records are retained. The interpretation of these tags belongs to downstream consumers.
+
+The dedicated LGBTQ+ source retains its configured filtering behaviour. General sources are not filtered by LGBTQ+ metadata.
+
+CSV files use semicolon separators, UTF-8 encoding and LF line endings.
+
+### Dataset refresh — 2026-12-18
+
+| Metric | Before | After |
+|---|---:|---:|
+| OSM data sources | 9 | 10 |
+| Total POI records | 20,832 | 22,855 |
+| Records with LGBTQ+ metadata | 132 | 215 |
+
+The new Bars & nightlife source contains 988 bars, 885 pubs and 139 nightclubs.
+
+All ten datasets passed integrity and preparation checks. No duplicate OSM identities within individual sources or implausible coordinates were found. Ten records could not be assigned to a PLZ area.
+
+Totals are aggregated across sources and do not represent unique POIs. Metadata presence does not necessarily indicate a positive LGBTQ+ classification.
+
+## 6. Testing
+
+Existing behaviour was protected through characterization tests. New functionality was developed using Red-Green-Refactor.
+
+Tests cover domain models, spatial assignment, quality metrics, application workflows, data loading, metadata management and OSM transformation.
+
+Fixtures, temporary files and mocked OSMnx responses allow automated tests to run without external API requests.
+
+```bash
 python -m pip install -r requirements-dev.txt
-
-# Run Data Preparation tests
 python -m pytest tests/data_preparation/ -v
-
-# Run the complete project test suite
 python -m pytest -q
 ```
 
-The latest confirmed full test run reported:
+Latest confirmed results on the Data Preparation development branch: **86 Data Preparation tests and 94 project tests passed**.
 
-```text
-70 passed
-```
+## 7. Integration and Known Limitations
 
-These results refer to the Data Preparation development
-branch before integration with the other development branches.
+Map Exploration consumes prepared geographical data and quality reports. Day Planning can consume POI domain objects through DataPreparator.
 
-## 9. Proposed Glossary Updates
+- The POI model contains core attributes only and does not enforce runtime type validation or immutable identity.
+- Deduplication across multiple data sources is the responsibility of downstream consumers.
+- Spatial assignment excludes polygon boundaries and retains the first match for overlapping areas.
+- External API failures and empty responses are not comprehensively handled.
+- The downloader assumes that a supported category column exists when deriving `kind`.
+- Legacy compatibility adapters remain until downstream restructuring is completed.
 
-The following additions and refinements are proposed
-for the shared project glossary.
+### Proposed Glossary Updates
 
-| Term | Definition | Code representation |
-|---|---|---|
-| POI | An OSM place with a composite identity, name, category and coordinates. | `POI` |
-| OSM Identity | The combination of OSM element type and identifier. | `POI.place_id` |
-| Data Preparator | Application component coordinating data loading, geographical assignment and quality reporting. | `DataPreparator` |
-| Quality Report | Structured results of data quality checks performed on geographical data. | `QualityReport` |
-| Spatial Assignment | Association of a POI with a geographical area through a spatial join. | `assign_area()` |
-| Download Metadata | Information about when a data source was downloaded. | `write_info()`, `download_date()` |
-| OSM Downloader | Infrastructure component responsible for acquiring, transforming and storing OSM data. | `download_source()` |
+| Term | Definition |
+|---|---|
+| OSM Identity | Composite identifier consisting of OSM element type and ID. |
+| DataPreparator | Application service coordinating data preparation. |
+| PreparedSource | DTO containing prepared geographical data and quality metrics. |
+| QualityReport | Immutable Value Object containing numerical quality metrics. |
+| Spatial Assignment | Association of POIs with geographical areas. |
+| Download Metadata | Recorded download dates for configured data sources. |
 
-The existing DataSource glossary term is retained.
-
-A separate `DataSource` class has not been introduced,
-in accordance with the selected shared class diagram.
-
-## 10. Known Limitations and Future Work
-
-- The POI domain model currently contains only the core
-  attributes required by the shared class diagram.
-- The POI dataclass does not enforce runtime type validation
-  or immutable identity attributes.
-- The integration of POI objects into all downstream
-  consumers remains to be completed.
-- The `kind` attribute may be empty for sources without
-  that column.
-- The downloader assumes that at least one supported
-  category column exists when deriving `kind`.
-- External API failures and empty API responses are not
-  comprehensively covered by the current tests.
-- Automated downloader tests use mocked responses rather
-  than live OSM requests.
-- Some lower-level operations still depend on the shared
-  project configuration.
-- The current spatial assignment keeps the first match
-  when geographical polygons overlap.
-- The compatibility wrapper for loading OSM points remains
-  until Day Planning completes its restructuring.
-- Streamlit caching is preserved at the application
-  integration boundary, but internal caching behaviour
-  is not identical to the original implementation.
-- Population-related processing and map simplifications
-  require coordination with Map Exploration.
-- The shared class diagram and glossary will be consolidated
-  after the other bounded contexts complete their
-  restructuring.
-
-## 11. Development
-
-- Developer: Michael Schön
-- Reviewer: Joana Wardenga
-- GitHub Issue: #4
-- Branch: `5-restructure-data_preparation`
-
-### Related project documentation
+### Related Documentation
 
 - [Shared class diagram](../../docs/diagrams/class_uml_v2.md)
 - [Shared glossary](../../docs/glossary.md)
 - [Context map](../../docs/context_map.md)
 - [Architecture documentation](../../docs/architecture.md)
+
+Developer: Michael Schön · Reviewer: Joana Wardenga · Issue: #4
