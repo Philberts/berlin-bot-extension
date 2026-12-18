@@ -24,6 +24,8 @@ p["sources"] = {
                           "file": "osm_restaurants.csv",  "subcat": "cuisine"},
     "Cafes":             {"tags": {"amenity": "cafe"},
                           "file": "osm_cafes.csv",        "subcat": "cuisine"},
+    "Bars & nightlife":  {"tags": {"amenity": ["bar", "pub", "nightclub"]},
+                          "file": "osm_bars.csv", "subcat": "kind"},
     "Fast food":         {"tags": {"amenity": "fast_food"},
                           "file": "osm_fast_food.csv",    "subcat": "cuisine"},
     "Pharmacies":        {"tags": {"amenity": "pharmacy"},

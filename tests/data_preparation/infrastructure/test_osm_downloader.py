@@ -16,6 +16,8 @@ from berlin_day_planner.data_preparation.infrastructure.osm_downloader import (
     save_osm_features,
 )
 
+from config import pdict
+
 
 @pytest.fixture
 def osm_features():
@@ -585,3 +587,61 @@ def test_download_source_saves_lgbtq_tags_for_general_source(
     assert result.loc["Cafe A", "lgbtq"] == "welcome"
     assert result.loc["Bar C", "gay"] == "no"
     assert pd.isna(result.loc["Shop D", "lgbtq"])
+
+
+def test_bars_and_nightlife_source_configuration():
+    cfg = pdict["sources"]["Bars & nightlife"]
+
+    assert cfg["tags"] == {
+        "amenity": ["bar", "pub", "nightclub"]
+    }
+
+    assert cfg["file"] == "osm_bars.csv"
+    assert cfg["subcat"] == "kind"
+    assert cfg.get("show", True)
+    assert not cfg.get("drop_no", False)
+
+
+def test_transform_bars_and_nightlife_source():
+    index = pd.MultiIndex.from_tuples(
+        [
+            ("node", 100),
+            ("node", 200),
+            ("way", 300),
+        ],
+        names=["element", "id"],
+    )
+
+    features = gpd.GeoDataFrame(
+        {
+            "name": ["Bar A", "Pub B", "Nightclub C"],
+            "amenity": ["bar", "pub", "nightclub"],
+            "lgbtq": ["welcome", None, "no"],
+        },
+        geometry=[
+            Point(13.42, 52.50),
+            Point(13.44, 52.48),
+            Point(13.45, 52.49),
+        ],
+        index=index,
+        crs="EPSG:4326",
+    )
+
+    cfg = pdict["sources"]["Bars & nightlife"]
+
+    result = transform_osm_features(
+        features,
+        cfg,
+        crs_metric="EPSG:25833",
+        crs_geo="EPSG:4326",
+    ).set_index("name")
+
+    assert len(result) == 3
+
+    assert result.loc["Bar A", "kind"] == "bar"
+    assert result.loc["Pub B", "kind"] == "pub"
+    assert result.loc["Nightclub C", "kind"] == "nightclub"
+
+    assert result.loc["Bar A", "lgbtq"] == "welcome"
+    assert pd.isna(result.loc["Pub B", "lgbtq"])
+    assert result.loc["Nightclub C", "lgbtq"] == "no"
