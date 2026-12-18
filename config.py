@@ -14,7 +14,7 @@ p["file_info"]      = "osm_download_info.json"
 # -----------------------------------------------------------------------------
 # OSM data sources. The pull-down menu "Data source" is generated from this dict.
 #   tags   : OSM tags used for the download (key: value or key: list of values)
-#   file   : csv file in "datasets/" written by download_osm.py
+#   file   : CSV file in the configured data directory, written by download_osm.py
 #   subcat : OSM tag used for the dependent pull-down menu "Category filter"
 p["sources"] = {
     "LGBTQ+ places": {"tags": {"lgbtq": True, "lgbtq:queer": True, "lgbtq:gay": True,

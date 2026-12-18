@@ -1,4 +1,3 @@
-import os
 import html
 
 import numpy                         as np
@@ -9,6 +8,7 @@ from folium.plugins                  import HeatMap, MarkerCluster
 from branca.colormap                 import LinearColormap
 import streamlit                     as st
 from streamlit_folium                import st_folium
+from pathlib import Path
 
 import core.HelperTools              as ht
 import core.chat                     as chat
@@ -201,7 +201,7 @@ def render_day_planner(pdict):
     st.subheader("Plan your day")
     required = ("LGBTQ+ places", "Culture")
     missing = [pdict["sources"][label]["file"] for label in required
-               if not os.path.exists("datasets/" + pdict["sources"][label]["file"])]
+               if not (Path(pdict["data_dir"]) / pdict["sources"][label]["file"]).exists()]
     if missing:
         st.info("The day planner needs these datasets: " + ", ".join(missing)
                 + ". Download them with `python download_osm.py`.")
@@ -304,8 +304,13 @@ def make_streamlit_app(pdict, df_residents):
     visible = [k for k, v in pdict["sources"].items() if v.get("show", True)]
     src = st.sidebar.selectbox("Data source", visible)
     cfg = pdict["sources"][src]
-    if not os.path.exists("datasets/" + cfg["file"]):
-        st.error("File datasets/" + cfg["file"] + " not found. Run:  python download_osm.py \"" + src + "\"")
+    source_path = Path(pdict["data_dir"]) / cfg["file"]
+
+    if not source_path.exists():
+        st.error(
+            f'File {source_path} not found. '
+            f'Run: python download_osm.py "{src}"'
+        )
         return
     pts, plz, dis, quality = prepare_source(src, pdict)
 
