@@ -1,17 +1,20 @@
+from pathlib import Path
+
 p = dict()
 
 # -----------------------------------------------------------------------------
-# Static datasets (folder "datasets/")
+# Static datasets
+p["data_dir"]       = Path(__file__).resolve().parent / "datasets"
 p["geocode"]        = "PLZ"
 p["file_plz"]       = "geodata_berlin_plz.csv"
 p["file_dis"]       = "geodata_berlin_dis.csv"
 p["file_residents"] = "plz_einwohner.csv"
-p["file_info"]      = "osm_download_info.json"     # written by download_osm.py
+p["file_info"]      = "osm_download_info.json"
 
 # -----------------------------------------------------------------------------
 # OSM data sources. The pull-down menu "Data source" is generated from this dict.
 #   tags   : OSM tags used for the download (key: value or key: list of values)
-#   file   : csv file in "datasets/" written by download_osm.py
+#   file   : CSV file in the configured data directory, written by download_osm.py
 #   subcat : OSM tag used for the dependent pull-down menu "Category filter"
 p["sources"] = {
     "LGBTQ+ places": {"tags": {"lgbtq": True, "lgbtq:queer": True, "lgbtq:gay": True,
@@ -21,6 +24,8 @@ p["sources"] = {
                           "file": "osm_restaurants.csv",  "subcat": "cuisine"},
     "Cafes":             {"tags": {"amenity": "cafe"},
                           "file": "osm_cafes.csv",        "subcat": "cuisine"},
+    "Bars & nightlife":  {"tags": {"amenity": ["bar", "pub", "nightclub"]},
+                          "file": "osm_bars.csv", "subcat": "kind"},
     "Fast food":         {"tags": {"amenity": "fast_food"},
                           "file": "osm_fast_food.csv",    "subcat": "cuisine"},
     "Pharmacies":        {"tags": {"amenity": "pharmacy"},

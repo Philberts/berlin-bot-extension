@@ -1,6 +1,4 @@
-import os
 import html
-import json
 
 import numpy                         as np
 import pandas                        as pd
@@ -10,10 +8,23 @@ from folium.plugins                  import HeatMap, MarkerCluster
 from branca.colormap                 import LinearColormap
 import streamlit                     as st
 from streamlit_folium                import st_folium
+from pathlib import Path
 
 import core.HelperTools              as ht
 import core.chat                     as chat
 from config                          import pdict as CFG      # only for CRS and thresholds
+
+from berlin_day_planner.data_preparation.infrastructure.data_loader import (
+    load_osm_points as _load_osm_points,
+)
+
+from berlin_day_planner.data_preparation.application.data_preparator import (
+    DataPreparator,
+)
+
+from berlin_day_planner.data_preparation.infrastructure.download_metadata import (
+    download_date,
+)
 
 from berlin_day_planner.map_exploration.domain.filters import (
     category_options,
@@ -24,21 +35,15 @@ from berlin_day_planner.map_exploration.domain.filters import (
 # =============================================================================
 # 1) Loading
 # =============================================================================
-@st.cache_data
-def load_areas(file, key):
-    """Polygons (PLZ or Bezirk) from WKT csv -> GeoDataFrame (one row per area, EPSG:4326)"""
-    df  = pd.read_csv("datasets/" + file, sep=";")
-    gdf = gpd.GeoDataFrame(df[[key]], geometry=gpd.GeoSeries.from_wkt(df["geometry"]), crs=CFG["crs_geo"])
-    return gdf.dissolve(by=key).reset_index()[[key, "geometry"]]
-
 
 @st.cache_data
-def load_osm_points(file):
-    """OSM csv (written by download_osm.py) -> GeoDataFrame of Points (EPSG:4326)"""
-    df = pd.read_csv("datasets/" + file, sep=";", dtype={"addr:postcode": str})
-    df = df.dropna(subset=["lat", "lon"]).reset_index(drop=True)
-    # x = longitude, y = latitude
-    return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df["lon"], df["lat"]), crs=CFG["crs_geo"])
+def load_osm_points(file, *, data_dir, crs_geo):
+    """Load and cache OSM points using explicit configuration."""
+    return _load_osm_points(
+        file,
+        data_dir=data_dir,
+        crs_geo=crs_geo,
+    )
 
 
 def load_day_planner_places(pdict):
@@ -46,7 +51,11 @@ def load_day_planner_places(pdict):
     frames = []
     for label in ("LGBTQ+ places", "Culture"):
         cfg = pdict["sources"][label]
-        frame = load_osm_points(cfg["file"]).copy()
+        frame = load_osm_points(
+            cfg["file"],
+            data_dir=pdict["data_dir"],
+            crs_geo=pdict["crs_geo"],
+        ).copy()
         frame["source"] = label
         frames.append(frame)
 
@@ -103,17 +112,6 @@ def preprop_resid(dfr):
 
 
 # =============================================================================
-# 2) Spatial join and category filter
-# =============================================================================
-def assign_area(gdf_points, gdf_areas, key):
-    """Spatial join: adds column <key> (PLZ / Bezirk) to every point. NaN = outside of all areas.
-    Points exactly on a border can match twice -> only the first match is kept."""
-    joined = gpd.sjoin(gdf_points, gdf_areas[[key, "geometry"]], how="left", predicate="within")
-    joined = joined[~joined.index.duplicated(keep="first")]
-    return joined.drop(columns="index_right")
-
-
-# =============================================================================
 # 3) Indicators
 # =============================================================================
 def residents_by_area(df_res, gdf_plz, gdf_dis, key):
@@ -148,46 +146,6 @@ def aggregate(gdf_points, gdf_areas, key, indicator, residents):
     else:
         raise ValueError("Unknown indicator: " + str(indicator))
     return agg
-
-
-# =============================================================================
-# 4) Data quality
-# =============================================================================
-def quality_report(gdf_points, gdf_areas, subcat=None):
-    """Automatic checks of one OSM file. Expects column 'PLZ' (from assign_area). Returns DataFrame."""
-    n = len(gdf_points)
-
-    def share(k, total):
-        return "{} of {} ({:.1f} %)".format(k, total, 100 * k / total) if total else "no data"
-
-    rows = [("Number of objects", str(n)),
-            ("Objects without name", share(int(gdf_points["name"].isna().sum()), n))]
-    if subcat and subcat in gdf_points.columns:
-        rows.append(("Objects without " + subcat, share(int(gdf_points[subcat].isna().sum()), n)))
-
-    # near-duplicates: pairs with the same name within the threshold (metres -> metric CRS)
-    named = gdf_points.loc[gdf_points["name"].notna(), ["name", "geometry"]].to_crs(CFG["crs_metric"])
-    pairs = gpd.sjoin(named, named, predicate="dwithin", distance=CFG["dup_distance_m"])
-    pairs = pairs[(pairs.index < pairs["index_right"])           # every pair once, no self matches
-                  & (pairs["name_left"] == pairs["name_right"])]
-    rows.append(("Near-duplicates (pairs with same name, within {} m)".format(CFG["dup_distance_m"]),
-                 str(len(pairs))))
-
-    rows.append(("Points outside all PLZ areas", str(int(gdf_points["PLZ"].isna().sum()))))
-    plausible = (gdf_points.geometry.y.between(*CFG["berlin_lat"])
-                 & gdf_points.geometry.x.between(*CFG["berlin_lon"]))
-    rows.append(("Implausible coordinates", str(int((~plausible).sum()))))
-
-    # addr:postcode (text) against the PLZ of the spatial join (number); only comparable if both exist
-    has_pc = gdf_points["addr:postcode"].notna()
-    rows.append(("Objects with addr:postcode", share(int(has_pc.sum()), n)))
-    both = gdf_points[has_pc & gdf_points["PLZ"].notna()]
-    same = pd.to_numeric(both["addr:postcode"], errors="coerce") == both["PLZ"]
-    rows.append(("addr:postcode equals PLZ of spatial join", share(int(same.sum()), len(both))))
-
-    empty = ~gdf_areas["PLZ"].isin(gdf_points["PLZ"])
-    rows.append(("PLZ areas without any object", share(int(empty.sum()), len(gdf_areas))))
-    return pd.DataFrame(rows, columns=["Check", "Result"])
 
 
 # =============================================================================
@@ -231,22 +189,16 @@ def make_map(gdf_points, gdf_agg, maptype, key="PLZ", colors=("yellow", "red"), 
 # =============================================================================
 @st.cache_data(show_spinner="Loading data and assigning areas ...")
 def prepare_source(label, pdict):
-    """Loads one OSM source, assigns PLZ and Bezirk (spatial join) and runs the quality check"""
-    cfg = pdict["sources"][label]
-    plz = load_areas(pdict["file_plz"], "PLZ")
-    dis = load_areas(pdict["file_dis"], "Bezirk")
-    pts = load_osm_points(cfg["file"])
-    pts = assign_area(pts, plz, "PLZ")
-    pts = assign_area(pts, dis, "Bezirk")
-    return pts, plz, dis, quality_report(pts, plz, cfg["subcat"])
+    """Adapt prepared data to the legacy Streamlit interface."""
+    preparator = DataPreparator(pdict)
+    prepared = preparator.prepare_source(label)
 
-
-def _download_date(pdict, label):
-    path = "datasets/" + pdict["file_info"]
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            return json.load(f).get(label, "unknown")
-    return "unknown"
+    return (
+        prepared.points,
+        prepared.plz,
+        prepared.districts,
+        prepared.quality.to_dataframe(),
+    )
 
 
 def render_day_planner(pdict):
@@ -255,7 +207,7 @@ def render_day_planner(pdict):
     st.subheader("Plan your day")
     required = ("LGBTQ+ places", "Culture")
     missing = [pdict["sources"][label]["file"] for label in required
-               if not os.path.exists("datasets/" + pdict["sources"][label]["file"])]
+               if not (Path(pdict["data_dir"]) / pdict["sources"][label]["file"]).exists()]
     if missing:
         st.info("The day planner needs these datasets: " + ", ".join(missing)
                 + ". Download them with `python download_osm.py`.")
@@ -358,8 +310,13 @@ def make_streamlit_app(pdict, df_residents):
     visible = [k for k, v in pdict["sources"].items() if v.get("show", True)]
     src = st.sidebar.selectbox("Data source", visible)
     cfg = pdict["sources"][src]
-    if not os.path.exists("datasets/" + cfg["file"]):
-        st.error("File datasets/" + cfg["file"] + " not found. Run:  python download_osm.py \"" + src + "\"")
+    source_path = Path(pdict["data_dir"]) / cfg["file"]
+
+    if not source_path.exists():
+        st.error(
+            f'File {source_path} not found. '
+            f'Run: python download_osm.py "{src}"'
+        )
         return
     pts, plz, dis, quality = prepare_source(src, pdict)
 
@@ -401,7 +358,7 @@ def make_streamlit_app(pdict, df_residents):
     # ---- Map ----------------------------------------------------------------
     m = make_map(pts_f, agg, mtype, key, colors, ind)
     st_folium(m, width=1000, height=600, returned_objects=[])
-    st.caption("© OpenStreetMap contributors (ODbL) · downloaded: " + _download_date(pdict, src))
+    st.caption("© OpenStreetMap contributors (ODbL) · downloaded: " + download_date(pdict, src))
 
     # ---- Table and quality --------------------------------------------------
     table = agg[[key, "count", "area_km2", "Einwohner", "value"]].sort_values("value", ascending=False)
