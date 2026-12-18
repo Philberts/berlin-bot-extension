@@ -106,6 +106,7 @@ def save_osm_features(df, cfg, *, data_dir):
         sep=";",
         index=False,
         encoding="utf-8",
+        lineterminator="\n",
     )
 
 
