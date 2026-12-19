@@ -32,4 +32,8 @@ class DayPlan:
             self.stops.remove(poi)
         else:
             raise (TypeError, "Stops that are removed from DayPlan must be of type POI")
+
+    def clear_plan(self) -> None:
+        """Empty the DayPlan.stops list"""
+        self.stops = []
         
