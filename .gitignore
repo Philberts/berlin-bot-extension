@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 cache
 .pytest_cache/
+
+uv.lock
+pyproject.toml
+Makefile

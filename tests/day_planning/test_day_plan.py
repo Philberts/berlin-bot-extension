@@ -1,20 +1,24 @@
 """
 This file will test the DayPlan class using pytest.
 """
+
 import pytest
-from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+
 from berlin_day_planner.data_preparation.domain.poi import POI
+from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+
 
 @pytest.fixture
 def bar_poi() -> POI:
-    return  POI(    
-        osm_type = "bar",
-        osm_id = "abcdefg",
-        name = "CoolBar",
-        kind = "kinddd",
-        lat = 35.5,
-        lon = 40.2
+    return POI(
+        osm_type="bar",
+        osm_id="abcdefg",
+        name="CoolBar",
+        kind="kinddd",
+        lat=35.5,
+        lon=40.2,
     )
+
 
 @pytest.fixture
 def cafe_poi() -> POI:
@@ -27,6 +31,7 @@ def cafe_poi() -> POI:
         lon=13.3427,
     )
 
+
 @pytest.fixture
 def park_poi():
     return POI(
@@ -38,69 +43,78 @@ def park_poi():
         lon=13.4039,
     )
 
+
 @pytest.fixture
-def day_plan(bar_poi:POI)-> DayPlan:
+def day_plan(bar_poi: POI) -> DayPlan:
     return DayPlan(stops=[bar_poi])
 
+
 @pytest.fixture
-def day_plan_2_stops(bar_poi:POI, cafe_poi:POI) -> DayPlan:
+def day_plan_2_stops(bar_poi: POI, cafe_poi: POI) -> DayPlan:
     return DayPlan(stops=[bar_poi, cafe_poi])
 
-def test_init_day_plan(day_plan: DayPlan, bar_poi:POI) -> None:
+
+def test_init_day_plan(day_plan: DayPlan, bar_poi: POI) -> None:
     """Test initialization of DayPlan with a POI"""
     assert day_plan.stops == [bar_poi]
 
-def test_add(bar_poi:POI) -> None:
+
+def test_add(bar_poi: POI) -> None:
     day_plan = DayPlan()
     day_plan.add(bar_poi)
     # successfully add it
-    assert (bar_poi in day_plan.stops) == True
+    assert bar_poi in day_plan.stops
     # reassure length of stops is now 1
     assert len(day_plan.stops) == 1
     # explicity fail adding of objects that are not POI
     with pytest.raises(TypeError):
-        day_plan.add(["bar", "abd"]) # type:ignore
+        day_plan.add(["bar", "abd"])  # type:ignore
 
-def test_remove(bar_poi:POI, park_poi:POI, day_plan:DayPlan) -> None:
+
+def test_remove(bar_poi: POI, park_poi: POI, day_plan: DayPlan) -> None:
     # sanity check that the fixture works and contains bar_poi
-    assert (bar_poi in day_plan.stops) == True
+    assert bar_poi in day_plan.stops
     day_plan.remove(bar_poi)
     # Check that bar_poi is actually removed from stops
-    assert (bar_poi not in day_plan.stops) == True
+    assert bar_poi not in day_plan.stops
     assert len(day_plan.stops) == 0
     # explicity fail adding of objects that are not POI
     with pytest.raises(TypeError):
-        day_plan.remove(2) # type:ignore
+        day_plan.remove(2)  # type:ignore
     # Check that poi actually is in the DayPlan.stops
-    with pytest.raises (ValueError):
+    with pytest.raises(ValueError):
         day_plan.remove(park_poi)
 
-def test_clear_plan(day_plan_2_stops:DayPlan) -> None:
+
+def test_clear_plan(day_plan_2_stops: DayPlan) -> None:
     # Sanity Check
     assert len(day_plan_2_stops.stops) == 2
     day_plan_2_stops.clear_plan()
     assert day_plan_2_stops.stops == []
 
-def test_reorder(day_plan_2_stops: DayPlan, bar_poi:POI, park_poi:POI) -> None:
+
+def test_reorder(day_plan_2_stops: DayPlan, bar_poi: POI, park_poi: POI) -> None:
     day_plan_2_stops.reorder(bar_poi, 1)
     # Check that indeed bar_poi switched from index 0 to 1
     assert day_plan_2_stops.stops[1] == bar_poi
     # Check that Parameters given are POI and int
     with pytest.raises(TypeError):
-        day_plan_2_stops.reorder("Not a POI", 1) # type:ignore
+        day_plan_2_stops.reorder("Not a POI", 1)  # type:ignore
     with pytest.raises(TypeError):
-        day_plan_2_stops.reorder(bar_poi, 1.5) # type:ignore
+        day_plan_2_stops.reorder(bar_poi, 1.5)  # type:ignore
     # Check valid value range of target position
     with pytest.raises(ValueError):
         day_plan_2_stops.reorder(bar_poi, -1)
     with pytest.raises(IndexError):
         day_plan_2_stops.reorder(bar_poi, 2)
     # Check that poi actually is in the DayPlan.stops
-    with pytest.raises (ValueError):
+    with pytest.raises(ValueError):
         day_plan_2_stops.reorder(park_poi, 1)
+
 
 def test_add_route(route):
     pass
+
 
 def find_nearest_neighbors(origin, limit):
     pass

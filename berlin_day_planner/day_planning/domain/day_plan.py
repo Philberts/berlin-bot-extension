@@ -1,9 +1,11 @@
 """
 Contains the class DayPlanner. Detail will follow.
-This all follows Test Driven Development. We first write tests, before we 
+This all follows Test Driven Development. We first write tests, before we
 code anything here.
 """
+
 from berlin_day_planner.data_preparation.domain.poi import POI
+
 
 class DayPlan:
     """
@@ -16,16 +18,17 @@ class DayPlan:
     +reorder(poi, target_pos)
     +clear_plan()
     """
-    def __init__(self, stops: list[POI] = []):
-        self.stops = stops
 
-    def add(self, poi:POI) -> None:
+    def __init__(self, stops: list[POI] | None = None) -> None:
+        self.stops = stops if stops is not None else []
+
+    def add(self, poi: POI) -> None:
         """Appends POIs to the DayPlan.stops list. Allows duplicate entries"""
         if not isinstance(poi, POI):
             raise TypeError("Stops that are added to DayPlan must be of type POI")
         self.stops.append(poi)
 
-    def remove(self, poi:POI) -> None:
+    def remove(self, poi: POI) -> None:
         """Removes a given POI from DayPlan.stops list"""
         if not isinstance(poi, POI):
             raise TypeError("Stops that are removed from DayPlan must be of type POI")
@@ -37,7 +40,7 @@ class DayPlan:
         """Empty the DayPlan.stops list"""
         self.stops = []
 
-    def reorder(self, poi:POI, target_pos:int):
+    def reorder(self, poi: POI, target_pos: int):
         """Moves a POI from DayPlan.stops into a given target position"""
         if not isinstance(poi, POI):
             raise TypeError("POIs to be reordered in DayPlan must be of type POI")
@@ -55,4 +58,3 @@ class DayPlan:
         poi = self.stops.pop(idx)
         # Insert Element at target position
         self.stops.insert(target_pos, poi)
-        
