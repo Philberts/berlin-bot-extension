@@ -7,3 +7,4 @@ DayPlan:
 - method add() to append POIs to the DayPlan.stops + tests for it
 - method remove() to remove POI from DayPlan.stops + tests for it
 - method clear_plan() to empty all POIs from DayPlan.stops + tests for it
+- method reorder() to move a POI into a target position
