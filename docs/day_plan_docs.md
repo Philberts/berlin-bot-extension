@@ -2,3 +2,6 @@ In this file Everything shall be documented that happens when refactzoring old l
 into the new bounded context berlin_day_planner/day_planning.
 
 This especially means changes to the class_diagram.
+
+DayPlan:
+- method add() to append POIs to the DayPlan.stops + tests for it

@@ -13,6 +13,16 @@ class DayPlan:
     +remove(poi)
     +add_route(route : Route)
     +find_nearest_neighbors(origin, limit) list~POI~
+    +reorder(poi, target_pos)
+    +clear_plan()
     """
     def __init__(self, stops: list[POI] = []):
         self.stops = stops
+
+    def add(self, poi:POI) -> None:
+        """Appends POIs to the DayPlan.stops list"""
+        if isinstance(poi, POI):
+            self.stops.append(poi)
+        else:
+            raise (TypeError, "Stops that are added to DayPlan must be of type POI")
+        
