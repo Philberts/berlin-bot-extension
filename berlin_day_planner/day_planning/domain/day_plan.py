@@ -25,4 +25,11 @@ class DayPlan:
             self.stops.append(poi)
         else:
             raise (TypeError, "Stops that are added to DayPlan must be of type POI")
+
+    def remove(self, poi:POI) -> None:
+        """Removes a given POI from DayPlan.stops list"""
+        if isinstance(poi, POI):
+            self.stops.remove(poi)
+        else:
+            raise (TypeError, "Stops that are removed from DayPlan must be of type POI")
         
