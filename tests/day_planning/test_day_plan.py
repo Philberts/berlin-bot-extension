@@ -15,6 +15,16 @@ def bar_poi():
         lat = 35.5,
         lon = 40.2
     )
+@pytest.fixture
+def cafe_poi():
+    return POI(
+        osm_type="node",
+        osm_id="123456789",
+        name="Café Einstein Stammhaus",
+        kind="cafe",
+        lat=52.5014,
+        lon=13.3427,
+    )
 
 @pytest.fixture
 def day_plan(bar_poi:POI):
@@ -42,9 +52,18 @@ def test_remove(bar_poi:POI, day_plan:DayPlan):
     # Check that bar_poi is actually removed from stops
     assert (bar_poi not in day_plan.stops) == True
     assert len(day_plan.stops) == 0
+    # explicity fail adding of objects that are not POI
+    with pytest.raises(TypeError):
+        day_plan.remove(2) # type:ignore
 
-def test_clear_plan():
-    pass
+def test_clear_plan(bar_poi:POI, cafe_poi:POI):
+    day_plan = DayPlan()
+    # Add 2 POIs to the plan
+    day_plan.add(bar_poi)
+    day_plan.add(cafe_poi)
+    # Clear the plan
+    day_plan.clear_plan()
+    assert day_plan.stops == []
 
 def test_reorder(poi, target_pos):
     pass
