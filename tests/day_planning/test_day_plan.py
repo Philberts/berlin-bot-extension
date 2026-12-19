@@ -34,3 +34,23 @@ def test_add(bar_poi:POI):
     # explicity fail adding of objects that are not POI
     with pytest.raises(TypeError):
         day_plan.add(["bar", "abd"]) # type:ignore
+
+def test_remove(bar_poi:POI, day_plan:DayPlan):
+    # sanity check that the fixture works and contains bar_poi
+    assert (bar_poi in day_plan.stops) == True
+    day_plan.remove(bar_poi)
+    # Check that bar_poi is actually removed from stops
+    assert (bar_poi not in day_plan.stops) == True
+    assert len(day_plan.stops) == 0
+
+def test_clear_plan():
+    pass
+
+def test_reorder(poi, target_pos):
+    pass
+
+def test_add_route(route):
+    pass
+
+def find_nearest_neighbors(origin, limit):
+    pass
