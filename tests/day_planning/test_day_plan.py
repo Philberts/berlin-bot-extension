@@ -6,7 +6,7 @@ from berlin_day_planner.day_planning.domain.day_plan import DayPlan
 from berlin_day_planner.data_preparation.domain.poi import POI
 
 @pytest.fixture
-def bar_poi():
+def bar_poi() -> POI:
     return  POI(    
         osm_type = "bar",
         osm_id = "abcdefg",
@@ -15,8 +15,9 @@ def bar_poi():
         lat = 35.5,
         lon = 40.2
     )
+
 @pytest.fixture
-def cafe_poi():
+def cafe_poi() -> POI:
     return POI(
         osm_type="node",
         osm_id="123456789",
@@ -27,14 +28,29 @@ def cafe_poi():
     )
 
 @pytest.fixture
-def day_plan(bar_poi:POI):
+def park_poi():
+    return POI(
+        osm_type="way",
+        osm_id="234567890",
+        name="Tempelhofer Feld",
+        kind="park",
+        lat=52.4730,
+        lon=13.4039,
+    )
+
+@pytest.fixture
+def day_plan(bar_poi:POI)-> DayPlan:
     return DayPlan(stops=[bar_poi])
 
-def test_init_day_plan(day_plan: DayPlan, bar_poi:POI):
+@pytest.fixture
+def day_plan_2_stops(bar_poi:POI, cafe_poi:POI) -> DayPlan:
+    return DayPlan(stops=[bar_poi, cafe_poi])
+
+def test_init_day_plan(day_plan: DayPlan, bar_poi:POI) -> None:
     """Test initialization of DayPlan with a POI"""
     assert day_plan.stops == [bar_poi]
 
-def test_add(bar_poi:POI):
+def test_add(bar_poi:POI) -> None:
     day_plan = DayPlan()
     day_plan.add(bar_poi)
     # successfully add it
@@ -45,7 +61,7 @@ def test_add(bar_poi:POI):
     with pytest.raises(TypeError):
         day_plan.add(["bar", "abd"]) # type:ignore
 
-def test_remove(bar_poi:POI, day_plan:DayPlan):
+def test_remove(bar_poi:POI, park_poi:POI, day_plan:DayPlan) -> None:
     # sanity check that the fixture works and contains bar_poi
     assert (bar_poi in day_plan.stops) == True
     day_plan.remove(bar_poi)
@@ -55,18 +71,33 @@ def test_remove(bar_poi:POI, day_plan:DayPlan):
     # explicity fail adding of objects that are not POI
     with pytest.raises(TypeError):
         day_plan.remove(2) # type:ignore
+    # Check that poi actually is in the DayPlan.stops
+    with pytest.raises (ValueError):
+        day_plan.remove(park_poi)
 
-def test_clear_plan(bar_poi:POI, cafe_poi:POI):
-    day_plan = DayPlan()
-    # Add 2 POIs to the plan
-    day_plan.add(bar_poi)
-    day_plan.add(cafe_poi)
-    # Clear the plan
-    day_plan.clear_plan()
-    assert day_plan.stops == []
+def test_clear_plan(day_plan_2_stops:DayPlan) -> None:
+    # Sanity Check
+    assert len(day_plan_2_stops.stops) == 2
+    day_plan_2_stops.clear_plan()
+    assert day_plan_2_stops.stops == []
 
-def test_reorder(poi, target_pos):
-    pass
+def test_reorder(day_plan_2_stops: DayPlan, bar_poi:POI, park_poi:POI) -> None:
+    day_plan_2_stops.reorder(bar_poi, 1)
+    # Check that indeed bar_poi switched from index 0 to 1
+    assert day_plan_2_stops.stops[1] == bar_poi
+    # Check that Parameters given are POI and int
+    with pytest.raises(TypeError):
+        day_plan_2_stops.reorder("Not a POI", 1) # type:ignore
+    with pytest.raises(TypeError):
+        day_plan_2_stops.reorder(bar_poi, 1.5) # type:ignore
+    # Check valid value range of target position
+    with pytest.raises(ValueError):
+        day_plan_2_stops.reorder(bar_poi, -1)
+    with pytest.raises(IndexError):
+        day_plan_2_stops.reorder(bar_poi, 2)
+    # Check that poi actually is in the DayPlan.stops
+    with pytest.raises (ValueError):
+        day_plan_2_stops.reorder(park_poi, 1)
 
 def test_add_route(route):
     pass
