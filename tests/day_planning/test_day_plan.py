@@ -2,10 +2,18 @@
 This file will test the DayPlan class using pytest.
 """
 
+import geopandas as gpd
+import pandas as pd
 import pytest
+from shapely.geometry import Point
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.map_exploration.application.map_explorer import (
+    ExplorationResult,
+)
+from berlin_day_planner.map_exploration.domain.indicator import Indicator
+from berlin_day_planner.map_exploration.domain.map_selection import MapSelection
 
 
 @pytest.fixture
@@ -57,6 +65,36 @@ def day_plan_2_stops(bar_poi: POI, cafe_poi: POI) -> DayPlan:
 @pytest.fixture
 def day_plan_duplicate_stops(bar_poi: POI, cafe_poi: POI) -> DayPlan:
     return DayPlan(stops=[bar_poi, cafe_poi, bar_poi])
+
+
+# Todo: I stole the fixture from map_exploration conftest,
+# so refactoring into a shared conftest might make sense
+@pytest.fixture
+def points():
+    """POIs as delivered by data_preparation: PLZ and Bezirk already assigned.
+
+    The last one lies outside all areas (PLZ and Bezirk missing).
+    """
+    return gpd.GeoDataFrame(
+        {
+            "osm_type": ["node", "node", "way", "node"],
+            "osm_id": ["1", "2", "3", "4"],
+            "name": ["Bar A", "Cafe <B>", None, "Far away"],
+            "kind": ["bar", "cafe;bar", "museum", "bar"],
+            "opening_hours": ["Mo-Fr 18:00-02:00", None, "Tu-Su 10:00-18:00", None],
+            "wheelchair": ["yes", "no", None, None],
+            "lgbtq": ["primary", "welcome", None, "primary"],
+            "PLZ": [10999, 10999, 10999, None],
+            "Bezirk": ["Friedrichshain-Kreuzberg"] * 3 + [None],
+        },
+        geometry=[
+            Point(13.42, 52.50),
+            Point(13.421, 52.501),
+            Point(13.415, 52.495),
+            Point(14.00, 53.00),
+        ],
+        crs="EPSG:4326",
+    )
 
 
 def test_init_day_plan(day_plan: DayPlan, bar_poi: POI) -> None:
@@ -126,9 +164,46 @@ def test_reorder(day_plan_2_stops: DayPlan, bar_poi: POI, park_poi: POI) -> None
         day_plan_2_stops.reorder(park_poi, 1)
 
 
-def test_add_route(route):
-    pass
+def get_nearest_neighbors(points: gpd.GeoDataFrame) -> None:
+    places = points.copy()
+    places["lat"] = places.geometry.y
+    places["lon"] = places.geometry.x
+
+    selection = ExplorationResult(
+        selection=MapSelection("test", "PLZ"),
+        pois=places,
+        indicator=Indicator("PLZ", pd.DataFrame({"PLZ": [10999], "count": [3]})),
+        details=pd.DataFrame(),
+    )
+    origin = POI("node", "1", "Bar A", "bar", 52.50, 13.42)
+
+    neighbors = DayPlan(n_neighbors=3).get_nearest_neighbors(origin, selection)
+
+    assert [neighbor.place_id for neighbor in neighbors] == [
+        "node:2",  # ~132 m: 111 m north + 71 m east
+        "way:3",  # ~661 m: 556 m south + 357 m west
+        "node:4",  # ~69 km: 55.6 km north + 41.2 km east
+    ]
+    non_existing_origin = POI("42", "1", "42 A", "42", 42.42, 42.42)
+    with pytest.raises(ValueError):
+        DayPlan(n_neighbors=3).get_nearest_neighbors(non_existing_origin, selection)
+    with pytest.raises(ValueError):
+        DayPlan(n_neighbors=-42).get_nearest_neighbors(origin, selection)
+    with pytest.raises(TypeError):
+        DayPlan(n_neighbors=33.2).get_nearest_neighbors(origin, selection)  # type:ignore
+
+    # Test the reduced amount of neighbors if selection is fewer than n_neighbors
+    fewer_neighbors = DayPlan(n_neighbors=10).get_nearest_neighbors(origin, selection)
+    assert fewer_neighbors == len(selection.pois)
 
 
-def find_nearest_neighbors(origin, limit):
-    pass
+def test_validate_n_neighbors() -> None:
+    with pytest.raises(ValueError):
+        DayPlan(stops=[], n_neighbors=-1)
+    with pytest.raises(TypeError):
+        DayPlan(stops=[], n_neighbors="hello")  # type:ignore
+    assert DayPlan(stops=[], n_neighbors=3).n_neighbors == 3
+
+
+# def test_add_route(route):
+#     pass
