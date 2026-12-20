@@ -5,6 +5,8 @@ code anything here.
 """
 
 from berlin_day_planner.data_preparation.domain.poi import POI
+from berlin_day_planner.data_preparation.application.prepared_source import PreparedSource
+
 
 
 class DayPlan:
@@ -19,8 +21,9 @@ class DayPlan:
     +clear_plan()
     """
 
-    def __init__(self, stops: list[POI] | None = None) -> None:
+    def __init__(self, stops: list[POI] | None = None, n_neighbors: int = 5) -> None:
         self.stops = stops if stops is not None else []
+        self.n_neighbors = n_neighbors
 
     def add(self, poi: POI) -> None:
         """Appends POIs to the DayPlan.stops list. Allows duplicate entries"""
@@ -58,3 +61,10 @@ class DayPlan:
         poi = self.stops.pop(idx)
         # Insert Element at target position
         self.stops.insert(target_pos, poi)
+
+    def get_nearest_neighbors(self, poi: POI, current_poi_selection: ExplorationResult):
+        pass
+
+
+    def export(self):
+        pass
