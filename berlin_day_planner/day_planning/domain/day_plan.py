@@ -28,17 +28,17 @@ class DayPlan:
             raise TypeError("Stops that are added to DayPlan must be of type POI")
         self.stops.append(poi)
 
-    def remove(self, poi: POI) -> None:
-        """Removes a given POI from DayPlan.stops list"""
-        if not isinstance(poi, POI):
-            raise TypeError("Stops that are removed from DayPlan must be of type POI")
-        elif poi not in self.stops:
-            raise ValueError("POI that shall be removed is not in stops list")
-        self.stops.remove(poi)
+    def remove(self, index: int) -> None:
+        """Removes a POI from DayPlan.stops list, according to index given"""
+        if not isinstance(index, int):
+            raise TypeError("Index must be of type int")
+        if index < 0 or index >= len(self.stops):
+            raise IndexError("Index is outside the stops list")
+        self.stops.pop(index)
 
     def clear_plan(self) -> None:
         """Empty the DayPlan.stops list"""
-        self.stops = []
+        self.stops.clear()
 
     def reorder(self, poi: POI, target_pos: int):
         """Moves a POI from DayPlan.stops into a given target position"""

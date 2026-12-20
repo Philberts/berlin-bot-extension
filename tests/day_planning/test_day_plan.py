@@ -54,6 +54,11 @@ def day_plan_2_stops(bar_poi: POI, cafe_poi: POI) -> DayPlan:
     return DayPlan(stops=[bar_poi, cafe_poi])
 
 
+@pytest.fixture
+def day_plan_duplicate_stops(bar_poi: POI, cafe_poi: POI) -> DayPlan:
+    return DayPlan(stops=[bar_poi, cafe_poi, bar_poi])
+
+
 def test_init_day_plan(day_plan: DayPlan, bar_poi: POI) -> None:
     """Test initialization of DayPlan with a POI"""
     assert day_plan.stops == [bar_poi]
@@ -71,19 +76,28 @@ def test_add(bar_poi: POI) -> None:
         day_plan.add(["bar", "abd"])  # type:ignore
 
 
-def test_remove(bar_poi: POI, park_poi: POI, day_plan: DayPlan) -> None:
-    # sanity check that the fixture works and contains bar_poi
-    assert bar_poi in day_plan.stops
-    day_plan.remove(bar_poi)
-    # Check that bar_poi is actually removed from stops
-    assert bar_poi not in day_plan.stops
-    assert len(day_plan.stops) == 0
-    # explicity fail adding of objects that are not POI
+def test_remove(
+    bar_poi: POI,
+    park_poi: POI,
+    day_plan_duplicate_stops: DayPlan,
+) -> None:
+    day_plan_duplicate_stops.remove(1)  # removes cafe_poi
+    assert day_plan_duplicate_stops.stops == [bar_poi, bar_poi]
+    day_plan_duplicate_stops.remove(0)
+    assert day_plan_duplicate_stops.stops == [bar_poi]
+
+    # Explicitly reject values that are not valid indexes
     with pytest.raises(TypeError):
-        day_plan.remove(2)  # type:ignore
-    # Check that poi actually is in the DayPlan.stops
-    with pytest.raises(ValueError):
-        day_plan.remove(park_poi)
+        day_plan_duplicate_stops.remove("0")  # type:ignore
+    with pytest.raises(TypeError):
+        day_plan_duplicate_stops.remove(bar_poi)  # type:ignore
+
+    # Test Valid Indices (non negative and not bigger than list)
+    populated_plan = DayPlan(stops=[bar_poi, park_poi])
+    with pytest.raises(IndexError):
+        populated_plan.remove(-1)
+    with pytest.raises(IndexError):
+        populated_plan.remove(2)
 
 
 def test_clear_plan(day_plan_2_stops: DayPlan) -> None:
