@@ -4,12 +4,19 @@ This all follows Test Driven Development. We first write tests, before we
 code anything here.
 """
 
+import math
+
+import pandas as pd
+from pyproj import Transformer
+
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.map_exploration.application.map_explorer import (
     ExplorationResult,
 )
 
 METRIC_CRS = "EPSG:25833"  # ETRS89 / UTM zone 33N, metric, covers Berlin
+GEO_CRS = "EPSG:4326"
+_TO_METRIC = Transformer.from_crs(GEO_CRS, METRIC_CRS, always_xy=True)
 
 
 class DayPlan:
@@ -139,47 +146,42 @@ class DayPlan:
                 nearest["kind"],
                 lats,
                 lons,
-                strict=True, # makes a mismatch fail
+                strict=True,  # makes a mismatch fail
             )
         ]
 
+    def distance_between_pois(self, from_poi: POI, to_poi: POI) -> float:
+        """Straight-line distance in metres between two POIs."""
+        for poi in (from_poi, to_poi):
+            if not isinstance(poi, POI):
+                raise TypeError("Distance can only be computed between POIs")
+        x1, y1 = _TO_METRIC.transform(from_poi.lon, from_poi.lat)
+        x2, y2 = _TO_METRIC.transform(to_poi.lon, to_poi.lat)
+        return math.hypot(x2 - x1, y2 - y1)
 
-# def nearest_day_planner_places(places, origin_id, excluded_ids, limit=5):
-#     """Return up to <limit> unvisited places nearest to origin, ordered by
-#  metric distance."""
-#     projected = places.to_crs(CFG["crs_metric"])
-#     origin = projected.loc[places["place_id"] == origin_id, "geometry"]
-#     if origin.empty:
-#         raise ValueError("Unknown day-planner origin: " + str(origin_id))
+    def day_plan_table(self) -> pd.DataFrame:
+        """The stops of the day plan as a table (for the chat assistant)."""
+        columns = ["stop", "name", "kind", "lat", "lon", "distance_from_previous_m"]
+        if not self.stops:
+            return pd.DataFrame(columns=columns)
 
-#     candidates = places.loc[~places["place_id"].isin(excluded_ids)].copy()
-#     if candidates.empty:
-#         candidates["distance_m"] = pd.Series(dtype=float)
-#         return candidates
+        table = pd.DataFrame(
+            {
+                "stop": range(1, len(self.stops) + 1),
+                "name": [p.name for p in self.stops],
+                "kind": [p.kind for p in self.stops],
+                "lat": [p.lat for p in self.stops],
+                "lon": [p.lon for p in self.stops],
+            }
+        )
+        # First stop has no predecessor -> NA; the rest are leg distances
+        legs = [
+            round(self.distance_between_pois(a, b))
+            for a, b in zip(self.stops, self.stops[1:], strict=False)
+        ]
+        table["distance_from_previous_m"] = pd.array([pd.NA, *legs], dtype="Int64")
+        return table
 
-#     candidate_geometry = projected.loc[candidates.index, "geometry"]
-#     candidates["distance_m"] = candidate_geometry.distance(origin.iloc[0])
-#     return candidates.sort_values(["distance_m", "place_id"]).head(limit)
-
-
-# def day_planner_distance(places, from_id, to_id):
-#     """Straight-line distance in metres between two planner places."""
-#     projected = places.set_index("place_id").to_crs(CFG["crs_metric"])
-#     return projected.loc[from_id, "geometry"].distance(projected.loc[to_id,
-# "geometry"])
-
-
-# def day_plan_table(places, plan_ids):
-#     """The stops of the day plan as a table (for the chat assistant)."""
-#     rows = places.set_index("place_id").loc[plan_ids]
-#     cols = [c for c in ("name", "kind", "lgbtq", "source", "opening_hours",
-# "wheelchair") if c in rows.columns]
-#     plan = rows[cols].reset_index(drop=True)
-#     plan.insert(0, "stop", range(1, len(plan) + 1))
-#     plan["distance_from_previous_m"] = [pd.NA] + [round(day_planner_distance
-# (places, a, b))
-#                                             for a, b in zip(plan_ids, plan_ids[1:])]
-#     return plan
 
 #     def export(self):
 #         pass

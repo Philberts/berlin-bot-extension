@@ -52,6 +52,9 @@ def park_poi():
     )
 
 
+COLUMNS = ["stop", "name", "kind", "lat", "lon", "distance_from_previous_m"]
+
+
 @pytest.fixture
 def day_plan(bar_poi: POI) -> DayPlan:
     return DayPlan(stops=[bar_poi])
@@ -203,6 +206,35 @@ def test_validate_n_neighbors() -> None:
     with pytest.raises(TypeError):
         DayPlan(stops=[], n_neighbors="hello")  # type:ignore
     assert DayPlan(stops=[], n_neighbors=3).n_neighbors == 3
+
+
+def test_distance_between_pois_returns_approximate_meters() -> None:
+    south = POI("node", "1", "South", "test", lat=52.500, lon=13.400)
+    north = POI("node", "2", "North", "test", lat=52.501, lon=13.400)
+
+    distance = DayPlan().distance_between_pois(south, north)
+
+    assert distance == pytest.approx(111.2, abs=1.0)
+    with pytest.raises(TypeError):
+        DayPlan().distance_between_pois(south, "Not a POI")  # type:ignore
+
+
+def test_day_plan_table_with_stops(cafe_poi: POI, bar_poi: POI) -> None:
+    # Duplicates are allowed, so the cafe appears twice: cafe -> bar -> cafe
+    plan = DayPlan(stops=[cafe_poi, bar_poi, cafe_poi])
+
+    table = plan.day_plan_table()
+
+    assert list(table.columns) == COLUMNS
+    assert table["stop"].tolist() == [1, 2, 3]
+    assert table["name"].tolist() == [cafe_poi.name, bar_poi.name, cafe_poi.name]
+    assert table["kind"].tolist() == ["cafe", "kinddd", "cafe"]
+
+    distances = table["distance_from_previous_m"]
+    assert pd.isna(distances.iloc[0])  # first stop has no predecessor
+    assert (distances.iloc[1:] > 0).all()
+    # cafe -> bar and bar -> cafe are the same leg, so the values must match
+    assert distances.iloc[1] == distances.iloc[2]
 
 
 # def test_add_route(route):
