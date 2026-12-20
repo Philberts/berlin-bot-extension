@@ -1,10 +1,92 @@
-In this file Everything shall be documented that happens when refactzoring old logic 
-into the new bounded context berlin_day_planner/day_planning.
+# DayPlan Documentation
 
-This especially means changes to the class_diagram.
+This document describes the refactoring of the day planning logic into the
+`berlin_day_planner/day_planning` bounded context.
 
-DayPlan:
-- method add() to append POIs to the DayPlan.stops + tests for it
-- method remove() to remove POI from DayPlan.stops + tests for it
-- method clear_plan() to empty all POIs from DayPlan.stops + tests for it
-- method reorder() to move a POI into a target position
+## DayPlan Domain Object
+
+`DayPlan` represents an ordered list of POI stops for a planned day.
+
+The implementation is in
+`berlin_day_planner/day_planning/domain/day_plan.py`.
+
+### Attributes
+
+- `stops`: The ordered list of POI objects. Duplicate POIs are permitted.
+- `n_neighbors`: The default number of nearby POIs requested from
+  `get_nearest_neighbors()`. It must be a positive integer.
+
+### Stop Management
+
+- `add(poi)`: Appends a POI to the end of `stops`. It rejects values that are
+  not POI instances. Duplicate POIs are allowed.
+- `remove(index)`: Removes the POI at the supplied list position. Negative
+  indices and indices outside the list are rejected.
+- `clear_plan()`: Removes every stop from the plan.
+- `reorder(poi, target_pos)`: Moves the first matching POI to a valid,
+  zero-based target position. The POI must be present in `stops`, and the
+  target position must already exist in the list.
+
+The stop-management methods are covered by tests in
+`tests/day_planning/test_day_plan.py`.
+
+## Nearest Neighbour Search
+
+`get_nearest_neighbors(poi, current_poi_selection, n_neighbors=None)` searches
+the POIs in the current `ExplorationResult` relative to a known origin POI.
+
+The candidates:
+
+- must contain the origin POI;
+- exclude the origin itself;
+- are projected from EPSG:4326 to EPSG:25833 for metric distance calculations;
+- are sorted by straight-line distance in metres, then by `place_id`;
+- are converted back into POI domain objects.
+
+A requested neighbour count can override `n_neighbors` for a single call.
+If the selection contains fewer POIs than requested, it returns all available
+candidate POIs. Invalid neighbour counts and unknown origin POIs raise
+`ValueError` or `TypeError` as appropriate.
+
+This calculation is a straight-line estimate, not a walking or public
+transport route.
+
+## Distance Calculation
+
+`distance_between_pois(from_poi, to_poi)` transforms both POI coordinates to
+EPSG:25833 and returns the straight-line Euclidean distance in metres.
+
+Both arguments must be POI instances. The result is rounded in
+`day_plan_table()` but remains unrounded here.
+
+## Table Representation
+
+`day_plan_table()` returns a pandas DataFrame for presentation and chat
+assistant use. It contains:
+
+- `stop`: One-based stop number.
+- `name`: POI name.
+- `kind`: POI category.
+- `lat`: Latitude.
+- `lon`: Longitude.
+- `distance_from_previous_m`: Rounded straight-line distance from the previous
+  stop. The first stop has a missing value.
+
+The table is refreshed from the current `stops` list after additions, removals,
+reordering and clearing.
+
+## Unimplemented Scope
+
+`export()` is currently a commented placeholder. Route objects and walking-route
+calculation are not implemented in the day planning domain yet.
+
+## Class Diagram Changes
+
+The class diagram should reflect the implemented API:
+
+- `DayPlan` stores `stops: list[POI]`.
+- `DayPlan.n_neighbors` controls the default neighbour count.
+- `DayPlan` provides `add()`, `remove()`, `clear_plan()`, `reorder()`,
+  `get_nearest_neighbors()`, `distance_between_pois()` and `day_plan_table()`.
+- `POI` exposes `osm_type`, `osm_id`, `name`, `kind`, `lat`, `lon` and
+  `place_id`.
