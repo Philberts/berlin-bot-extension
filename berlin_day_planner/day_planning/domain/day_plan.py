@@ -118,16 +118,29 @@ class DayPlan:
 
         # Closest first; place_id as tie-breaker for a deterministic order
         nearest = candidates.sort_values(["distance_m", "place_id"]).head(n_neighbors)
+
+        # Make NaN values explicit, so the creation of POI would fail
+        lats = nearest["lat"].to_numpy(dtype=float, na_value=float("nan"))
+        lons = nearest["lon"].to_numpy(dtype=float, na_value=float("nan"))
+
         return [
             POI(
-                osm_type=str(row.osm_type),
-                osm_id=str(row.osm_id),
-                name=str(row.name),
-                kind=str(row.kind),
-                lat=float(row.lat),
-                lon=float(row.lon),
+                osm_type=str(osm_type),
+                osm_id=str(osm_id),
+                name=str(name),
+                kind=str(kind),
+                lat=float(lat),
+                lon=float(lon),
             )
-            for row in nearest.itertuples(index=False)
+            for osm_type, osm_id, name, kind, lat, lon in zip(
+                nearest["osm_type"],
+                nearest["osm_id"],
+                nearest["name"],
+                nearest["kind"],
+                lats,
+                lons,
+                strict=True, # makes a mismatch fail
+            )
         ]
 
 
