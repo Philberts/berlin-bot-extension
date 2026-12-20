@@ -239,3 +239,5 @@ def test_day_plan_table_with_stops(cafe_poi: POI, bar_poi: POI) -> None:
 
 # def test_add_route(route):
 #     pass
+
+# TODO: Test the streamlit components

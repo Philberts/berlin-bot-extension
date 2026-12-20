@@ -265,12 +265,12 @@ _STOP_LIST_HTML = """<!DOCTYPE html>
 </script>
 </body>
 </html>
-"""
+"""  # noqa: E501
 
 
 @cache
 def _stop_list_component():
-    """Declare the stop list component once per process (lazy, no import side effects)."""
+    """Declare stop list component once per process - lazy, no import side effects"""
     directory = Path(tempfile.mkdtemp(prefix="day_plan_stop_list_"))
     (directory / "index.html").write_text(_STOP_LIST_HTML, encoding="utf-8")
     return components.declare_component("day_plan_stop_list", path=str(directory))
@@ -302,7 +302,7 @@ def _format_distance(metres: float) -> str:
 
 
 def _poi_from_row(row: pd.Series) -> POI:
-    """Builds a POI from one row of the exploration result (same fields as the domain)."""
+    """Builds a POI from one row of the exploration result (same fields as  domain)."""
     return POI(
         osm_type=str(row["osm_type"]),
         osm_id=str(row["osm_id"]),
@@ -323,9 +323,9 @@ def _stop_items(day_plan: DayPlan) -> list[dict[str, str]]:
     items = []
     for row in day_plan.day_plan_table().itertuples(index=False):
         parts = [str(row.kind)]
-        if not pd.isna(row.distance_from_previous_m):
+        if not pd.isna(row.distance_from_previous_m):  # type:ignore
             parts.append(
-                f"{_format_distance(row.distance_from_previous_m)} from previous stop"
+                f"{_format_distance(row.distance_from_previous_m)} from previous stop"  # type:ignore
             )
         items.append({"title": str(row.name), "subtitle": " · ".join(parts)})
     return items
@@ -444,7 +444,9 @@ def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None
         placeholder="e.g. museum",
     ).strip()
     if not query:
-        st.caption("Type part of a name or kind to find places in the current selection.")
+        st.caption(
+            "Type part of a name or kind to find places in the current selection."
+        )
         return
 
     names = places["name"].fillna("").astype(str)
@@ -459,7 +461,10 @@ def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None
     total = len(matches)
     matches = matches.sort_values("name").head(MAX_SEARCH_RESULTS)
     if total > len(matches):
-        st.caption(f"Showing {len(matches)} of {total} matches. Refine your search to narrow it down.")
+        st.caption(
+            f"""Showing {len(matches)} of {total} matches. 
+            Refine your search to narrow it down."""
+        )
 
     labels = {
         place_id: f"{name} ({kind})"
