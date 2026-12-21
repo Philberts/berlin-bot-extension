@@ -18,7 +18,7 @@ from berlin_day_planner.map_exploration.presentation.folium_map import build_map
 
 
 def render_map_exploration(pdict, prepare_source, download_date, overlays=()):
-    """Whole map exploration page. Returns the ExplorationResult (for the chat) or None.
+    """Whole map exploration page. Returns the ExplorationResult (for the chat) or None (if the data file of the source is missing).
     prepare_source and download_date come from data_preparation.
     """
     visible = [k for k, v in pdict["sources"].items() if v.get("show", True)]
@@ -41,7 +41,7 @@ def render_map_exploration(pdict, prepare_source, download_date, overlays=()):
 
     if result.pois.empty:
         st.warning("No places for this selection.")
-        return None
+        return result
 
     render_results(result, quality, download_date(pdict, source_label), overlays)
     return result
