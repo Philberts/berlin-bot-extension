@@ -13,8 +13,6 @@ The implementation is in
 ### Attributes
 
 - `stops`: The ordered list of POI objects. Duplicate POIs are permitted.
-- `n_neighbors`: The default number of nearby POIs requested from
-  `get_nearest_neighbors()`. It must be a positive integer.
 
 ### Stop Management
 
@@ -87,11 +85,12 @@ calculation are not implemented in the day planning domain yet.
 The class diagram should reflect the implemented API:
 
 - `DayPlan` stores `stops: list[POI]`.
-- `DayPlan.n_neighbors` controls the default neighbour count.
+- `DayPlan` no longer holds n_neighbors to control default neighbour count,
+it is even now user configurable.
 - `DayPlan` provides `add()`, `remove()`, `clear_plan()`, `reorder()`,
 - 'DayPlan' no longer provides `get_nearest_neighbors()`, since it doesn't use the class at all.
 - The standalone `distance_between_pois()` function is defined in the
-  day-planning domain's `distance.py` module.
+  day-planning domain's `distance.py` module and NO LONGER in DayPlan.
 - The presentation function `day_plan_table()` creates a table from a `DayPlan`.
 - `POI` exposes `osm_type`, `osm_id`, `name`, `kind`, `lat`, `lon` and
   `place_id`.
