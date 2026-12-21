@@ -1,6 +1,7 @@
 import pandas as pd
 
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.day_planning.domain.distance import distance_between_pois
 
 
 def day_plan_table(day_plan: DayPlan) -> pd.DataFrame:
@@ -22,7 +23,7 @@ def day_plan_table(day_plan: DayPlan) -> pd.DataFrame:
     )
     # First stop has no predecessor -> NA; the rest are leg distances
     legs = [
-        round(day_plan.distance_between_pois(a, b))
+        round(distance_between_pois(a, b))
         for a, b in zip(day_plan.stops, day_plan.stops[1:], strict=False)
     ]
     table["distance_from_previous_m"] = pd.array([pd.NA, *legs], dtype="Int64")

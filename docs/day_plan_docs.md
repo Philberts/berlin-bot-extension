@@ -28,7 +28,7 @@ The implementation is in
   target position must already exist in the list.
 
 The stop-management methods are covered by tests in
-`tests/day_planning/test_day_plan.py`.
+`tests/day_planning/domain/test_day_plan.py`.
 
 ## Nearest Neighbour Search
 
@@ -54,7 +54,9 @@ transport route.
 ## Distance Calculation
 
 `distance_between_pois(from_poi, to_poi)` transforms both POI coordinates to
-EPSG:25833 and returns the straight-line Euclidean distance in metres.
+EPSG:25833 and returns the straight-line Euclidean distance in metres. It is
+defined in `berlin_day_planner/day_planning/domain/distance.py`, independently
+of `DayPlan`.
 
 Both arguments must be POI instances. The result is rounded in
 `day_plan_table()` but remains unrounded here.
@@ -87,7 +89,9 @@ The class diagram should reflect the implemented API:
 - `DayPlan` stores `stops: list[POI]`.
 - `DayPlan.n_neighbors` controls the default neighbour count.
 - `DayPlan` provides `add()`, `remove()`, `clear_plan()`, `reorder()`,
-  `get_nearest_neighbors()` and `distance_between_pois()`.
+  and `get_nearest_neighbors()`.
+- The standalone `distance_between_pois()` function is defined in the
+  day-planning domain's `distance.py` module.
 - The presentation function `day_plan_table()` creates a table from a `DayPlan`.
 - `POI` exposes `osm_type`, `osm_id`, `name`, `kind`, `lat`, `lon` and
   `place_id`.

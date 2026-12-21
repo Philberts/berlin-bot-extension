@@ -8,6 +8,7 @@ import pytest
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.day_planning.domain.distance import distance_between_pois
 from berlin_day_planner.map_exploration.application.map_explorer import (
     ExplorationResult,
 )
@@ -127,11 +128,11 @@ def test_distance_between_pois_returns_approximate_meters() -> None:
     south = POI("node", "1", "South", "test", lat=52.500, lon=13.400)
     north = POI("node", "2", "North", "test", lat=52.501, lon=13.400)
 
-    distance = DayPlan().distance_between_pois(south, north)
+    distance = distance_between_pois(south, north)
 
     assert distance == pytest.approx(111.2, abs=1.0)
     with pytest.raises(TypeError):
-        DayPlan().distance_between_pois(south, "Not a POI")  # type:ignore
+        distance_between_pois(south, "Not a POI")  # type:ignore
 
 
 # def test_add_route(route):

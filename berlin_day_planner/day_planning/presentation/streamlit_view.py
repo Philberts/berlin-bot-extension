@@ -46,6 +46,7 @@ import streamlit.components.v1 as components
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.day_planning.domain.distance import distance_between_pois
 from berlin_day_planner.day_planning.presentation.day_plan_table import day_plan_table
 
 if TYPE_CHECKING:
@@ -531,7 +532,7 @@ def _render_nearby(
 
     labels = [
         f"{poi.name} ({poi.kind}) — "
-        f"{_format_distance(day_plan.distance_between_pois(reference, poi))}"
+        f"{_format_distance(distance_between_pois(reference, poi))}"
         f"{' · already in plan' if poi in stops else ''}"
         for poi in neighbours
     ]
