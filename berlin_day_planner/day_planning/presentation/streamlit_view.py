@@ -13,7 +13,7 @@ This module provides the user interface for building and editing a day plan:
 - Remove individual stops from the plan (bin symbol to the most right).
 - Reorder stops using drag-and-drop controls (2 lines symbol to the left).
   Keyboard users can focus the handle and press the arrow up/down keys.
-- Export the day plan (Button); export functionality is currently a placeholder.
+- Export the day plan as CSV, Excel, or PDF.
 
 The UI operates on the DayPlan domain object,
 reordering, removal, and table-generation methods. It should not implement
@@ -30,8 +30,7 @@ Usage (the caller owns wiring and the DayPlan lifetime)::
     table = render_day_planner(day_plan, exploration_result)
 
 This is currently the only module in the day-planning context that imports
-Streamlit. It is not yet wired into the application and remains a planned
-presentation component.
+Streamlit.
 """
 
 from __future__ import annotations
@@ -50,8 +49,17 @@ from berlin_day_planner.day_planning.application.get_nearest_neighbors import (
     DEFAULT_N,
     get_nearest_neighbors,
 )
+from berlin_day_planner.day_planning.application.ports import (
+    ExportDayPlan,
+    ExportFormat,
+)
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
 from berlin_day_planner.day_planning.domain.distance import distance_between_pois
+from berlin_day_planner.day_planning.infrastructure.exporters import (
+    CsvExporter,
+    ExcelExporter,
+    PdfExporter,
+)
 from berlin_day_planner.day_planning.presentation.day_plan_table import day_plan_table
 
 if TYPE_CHECKING:
@@ -557,12 +565,50 @@ def _render_nearby(
     )
 
 
-def _render_export(day_plan: DayPlan, prefix: str) -> None:
-    """Placeholder: the domain has no export yet."""
-    if st.button(
-        "Export day plan", key=_key(prefix, "export"), disabled=not day_plan.stops
-    ):
-        st.info("Export is not implemented yet.")
+def _build_export_day_plan() -> ExportDayPlan:
+    return ExportDayPlan(
+        {
+            ExportFormat.PDF: PdfExporter(),
+            ExportFormat.CSV: CsvExporter(),
+            ExportFormat.EXCEL: ExcelExporter(),
+        }
+    )
+
+
+def _render_export(
+    day_plan: DayPlan, prefix: str, export_day_plan: ExportDayPlan
+) -> None:
+    labels = {
+        ExportFormat.CSV: "CSV",
+        ExportFormat.EXCEL: "Excel",
+        ExportFormat.PDF: "PDF",
+    }
+    fmt = st.selectbox(
+        "Export format",
+        options=export_day_plan.available_formats,
+        format_func=labels.__getitem__,
+        index=0,
+        key=_key(prefix, "export_format"),
+        disabled=not day_plan.stops,
+    )
+    if not day_plan.stops:
+        st.download_button(
+            "Download day plan",
+            data=b"",
+            file_name="day_plan",
+            key=_key(prefix, "download"),
+            disabled=True,
+        )
+        return
+
+    exported_file = export_day_plan.execute(day_plan, fmt)
+    st.download_button(
+        "Download day plan",
+        data=exported_file.content,
+        file_name=exported_file.filename,
+        mime=exported_file.media_type,
+        key=_key(prefix, "download"),
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -573,6 +619,7 @@ def render_day_planner(
     exploration_result: ExplorationResult,
     *,
     key_prefix: str = DEFAULT_KEY_PREFIX,
+    export_day_plan: ExportDayPlan | None = None,
 ) -> pd.DataFrame:
     """
     Renders the day planner and returns the current plan as a table.
@@ -604,5 +651,9 @@ def render_day_planner(
         with nearby_tab:
             _render_nearby(day_plan, exploration_result, key_prefix)
 
-    _render_export(day_plan, key_prefix)
+    _render_export(
+        day_plan,
+        key_prefix,
+        export_day_plan if export_day_plan is not None else _build_export_day_plan(),
+    )
     return day_plan_table(day_plan)

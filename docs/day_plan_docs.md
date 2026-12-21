@@ -75,10 +75,37 @@ assistant use. It contains:
 The table is refreshed from the current `stops` list after additions, removals,
 reordering and clearing.
 
-## Unimplemented Scope
+## Exporting Day Plans
 
-`export()` is currently a commented placeholder. Route objects and walking-route
-calculation are not implemented in the day planning domain yet.
+Exporting uses a small factory pattern to keep format selection separate from
+the file-format implementations:
+
+- `CsvExporter`, `ExcelExporter` and `PdfExporter` implement the
+  `DayPlanExporter` protocol. Each converts prepared `StopRow` values into
+  bytes for its format.
+- `_build_export_day_plan()` in
+  `berlin_day_planner/day_planning/presentation/streamlit_view.py` acts as the
+  factory: it creates an `ExportDayPlan` use case and registers one exporter
+  for each `ExportFormat`. The insertion order puts PDF first in the UI.
+- `ExportDayPlan.execute(plan, format)` builds the export rows, selects the
+  registered exporter, and returns an `ExportedFile` containing the bytes,
+  filename and media type. It rejects empty plans and unregistered formats.
+- The Streamlit view lets the user choose a format and downloads the returned
+  file. A caller can inject an `ExportDayPlan`; otherwise the view builds one
+  using the factory.
+
+The implementations live in
+`berlin_day_planner/day_planning/infrastructure/exporters.py`; the protocol,
+format enum and use case are in
+`berlin_day_planner/day_planning/application/ports.py`. Export behavior and
+the Streamlit download wiring are covered by tests under
+`tests/day_planning/infrastructure/` and
+`tests/day_planning/presentation/`.
+
+## Not Yet Implemented
+
+Route objects and walking-route calculation are not implemented in the day
+planning domain yet.
 
 ## Class Diagram Changes
 
