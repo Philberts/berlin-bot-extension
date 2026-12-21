@@ -75,7 +75,7 @@ New terms of this context:
 | Direction | What |
 |---|---|
 | data_preparation → here | `prepare_source(label, pdict)` → points (with `PLZ`, `Bezirk`), plz, districts, quality report; `download_date(pdict, label)`. Both are **passed in** to `render_map_exploration`, so this context does not import data_preparation. |
-| here → chat_assistant | `ExplorationResult` (contains the `MapSelection`) + quality report |
+| here → chat_assistant | `ExplorationResult` (contains the `MapSelection`)
 | day_planning → here | route layers via `build_map(result, overlays=[...])` |
 
 ## Usage
