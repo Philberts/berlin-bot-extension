@@ -3,7 +3,7 @@ Streamlit presentation for day planning.
 
 This module provides the user interface for building and editing a day plan:
 - Display the stops currently stored in the DayPlan, including the distance
-  from the previous stop (taken from ``DayPlan.day_plan_table``).
+  from the previous stop (taken from ``day_plan_table(day_plan)``).
 - Add a stop by searching for POIs in the current selection.
 - Add a stop from a dropdown of POIs nearest to a chosen stop of the plan
   (by default the last one).
@@ -46,6 +46,7 @@ import streamlit.components.v1 as components
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.day_planning.presentation.day_plan_table import day_plan_table
 
 if TYPE_CHECKING:
     from berlin_day_planner.map_exploration.application.map_explorer import (
@@ -319,9 +320,9 @@ def _select_last_stop(day_plan: DayPlan, prefix: str) -> None:
 
 
 def _stop_items(day_plan: DayPlan) -> list[dict[str, str]]:
-    """Rows for the stop list component, based on DayPlan.day_plan_table()."""
+    """Rows for the stop list component, based on day_plan_table()."""
     items = []
-    for row in day_plan.day_plan_table().itertuples(index=False):
+    for row in day_plan_table(day_plan).itertuples(index=False):
         parts = [str(row.kind)]
         if not pd.isna(row.distance_from_previous_m):  # type:ignore
             parts.append(
@@ -575,7 +576,7 @@ def render_day_planner(
     selection, in which places are searched and neighbors are looked up.
     Use a distinct ``key_prefix`` if the view is rendered more than once.
 
-    The returned table (``DayPlan.day_plan_table``) is read after all edits of
+    The returned table (``day_plan_table``) is read after all edits of
     this run, so a consumer such as the chat assistant sees the latest plan.
     """
     st.subheader("Plan your day")
@@ -598,4 +599,4 @@ def render_day_planner(
             _render_nearby(day_plan, exploration_result, key_prefix)
 
     _render_export(day_plan, key_prefix)
-    return day_plan.day_plan_table()
+    return day_plan_table(day_plan)

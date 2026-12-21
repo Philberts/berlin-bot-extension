@@ -87,6 +87,7 @@ The class diagram should reflect the implemented API:
 - `DayPlan` stores `stops: list[POI]`.
 - `DayPlan.n_neighbors` controls the default neighbour count.
 - `DayPlan` provides `add()`, `remove()`, `clear_plan()`, `reorder()`,
-  `get_nearest_neighbors()`, `distance_between_pois()` and `day_plan_table()`.
+  `get_nearest_neighbors()` and `distance_between_pois()`.
+- The presentation function `day_plan_table()` creates a table from a `DayPlan`.
 - `POI` exposes `osm_type`, `osm_id`, `name`, `kind`, `lat`, `lon` and
   `place_id`.

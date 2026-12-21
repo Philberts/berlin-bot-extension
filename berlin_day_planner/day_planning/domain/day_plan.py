@@ -6,7 +6,6 @@ code anything here.
 
 import math
 
-import pandas as pd
 from pyproj import Transformer
 
 from berlin_day_planner.data_preparation.domain.poi import POI
@@ -159,29 +158,16 @@ class DayPlan:
         x2, y2 = _TO_METRIC.transform(to_poi.lon, to_poi.lat)
         return math.hypot(x2 - x1, y2 - y1)
 
-    def day_plan_table(self) -> pd.DataFrame:
-        """The stops of the day plan as a table (for the chat assistant)."""
-        columns = ["stop", "name", "kind", "lat", "lon", "distance_from_previous_m"]
-        if not self.stops:
-            return pd.DataFrame(columns=columns)
-
-        table = pd.DataFrame(
-            {
-                "stop": range(1, len(self.stops) + 1),
-                "name": [p.name for p in self.stops],
-                "kind": [p.kind for p in self.stops],
-                "lat": [p.lat for p in self.stops],
-                "lon": [p.lon for p in self.stops],
-            }
-        )
-        # First stop has no predecessor -> NA; the rest are leg distances
-        legs = [
-            round(self.distance_between_pois(a, b))
-            for a, b in zip(self.stops, self.stops[1:], strict=False)
-        ]
-        table["distance_from_previous_m"] = pd.array([pd.NA, *legs], dtype="Int64")
-        return table
+    # def export(self)-> PDF:
+    #     """
+    #     Export the DayPlan as PDF to share it with your friends x).
+    #     Contains the numbered stops, each place's name and the distance
+    # from previous stop.
+    # TODO: implement with Reportlab library; but do it in /infrastructure
+    #     """
+    #     pass
 
 
-#     def export(self):
-#         pass
+# TODO: Put different functionalities in their correct folders
+# TODO: Write more tests for streamlit
+# TODO: Implement Routing,using actual libraries for Routing
