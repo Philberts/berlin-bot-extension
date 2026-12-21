@@ -8,13 +8,14 @@ This module provides the user interface for building and editing a day plan:
 - Add a stop from a dropdown of POIs nearest to a chosen stop of the plan
   (by default the last one).
 - Configure how many nearest neighbors are suggested, with five as the default
-  (the default comes from ``DayPlan.n_neighbors``).
+  (the default comes from DEFAULT_N in
+  ``day_planning.application.get_nearest_neighbors.py``).
 - Remove individual stops from the plan (bin symbol to the most right).
 - Reorder stops using drag-and-drop controls (2 lines symbol to the left).
   Keyboard users can focus the handle and press the arrow up/down keys.
 - Export the day plan (Button); export functionality is currently a placeholder.
 
-The UI operates on the DayPlan domain object and its nearest-neighbor,
+The UI operates on the DayPlan domain object,
 reordering, removal, and table-generation methods. It should not implement
 domain rules itself.
 
@@ -45,6 +46,10 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from berlin_day_planner.data_preparation.domain.poi import POI
+from berlin_day_planner.day_planning.application.get_nearest_neighbors import (
+    DEFAULT_N,
+    get_nearest_neighbors,
+)
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
 from berlin_day_planner.day_planning.domain.distance import distance_between_pois
 from berlin_day_planner.day_planning.presentation.day_plan_table import day_plan_table
@@ -497,7 +502,7 @@ def _render_nearby(
         st.number_input(
             "Number of suggestions",
             min_value=1,
-            value=day_plan.n_neighbors,
+            value=DEFAULT_N,
             step=1,
             key=_key(prefix, "n_neighbors"),
         )
@@ -520,7 +525,7 @@ def _render_nearby(
     reference = stops[reference_index]
 
     try:
-        neighbours = day_plan.get_nearest_neighbors(
+        neighbours = get_nearest_neighbors(
             reference, selection, n_neighbors=n_neighbors
         )
     except ValueError as exc:

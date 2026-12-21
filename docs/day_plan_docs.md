@@ -89,7 +89,7 @@ The class diagram should reflect the implemented API:
 - `DayPlan` stores `stops: list[POI]`.
 - `DayPlan.n_neighbors` controls the default neighbour count.
 - `DayPlan` provides `add()`, `remove()`, `clear_plan()`, `reorder()`,
-  and `get_nearest_neighbors()`.
+- 'DayPlan' no longer provides `get_nearest_neighbors()`, since it doesn't use the class at all.
 - The standalone `distance_between_pois()` function is defined in the
   day-planning domain's `distance.py` module.
 - The presentation function `day_plan_table()` creates a table from a `DayPlan`.
