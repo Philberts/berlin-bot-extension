@@ -6,7 +6,7 @@ from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_osm_points,
     load_areas,
 )
-from berlin_day_planner.data_preparation.domain.spatial import assign_area
+from berlin_day_planner.data_preparation.infrastructure.spatial import assign_area
 from berlin_day_planner.data_preparation.domain.quality_report import (
     QualityReport,
 )

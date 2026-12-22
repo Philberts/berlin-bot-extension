@@ -5,7 +5,7 @@ import pytest
 
 from shapely.geometry import Point, box
 
-from berlin_day_planner.data_preparation.domain.spatial import (
+from berlin_day_planner.data_preparation.infrastructure.spatial import (
     assign_area,
 )
 
