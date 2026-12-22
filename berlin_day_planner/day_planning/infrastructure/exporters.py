@@ -1,3 +1,10 @@
+"""Adapters implementing the DayPlanExporter port.
+
+The port is a Protocol defined in application/ports.py. It turns prepared
+StopRow objects into the bytes of one file format. This module provides an
+adapter for each supported file type: CSV, XLSX and PDF.
+"""
+
 import csv
 import io
 from collections.abc import Sequence
@@ -12,7 +19,20 @@ from berlin_day_planner.day_planning.application.export_rows import HEADERS, Sto
 
 
 class CsvExporter:
+    """Export the stops of a day plan as a CSV file."""
+
     def export(self, rows: Sequence[StopRow]) -> bytes:
+        """Return the rows as CSV data with a header line.
+
+        The data is encoded as UTF-8 with a byte order mark (BOM), so that
+        Excel displays umlauts correctly.
+
+        Args:
+            rows: The stops of the plan, in the order they should appear.
+
+        Returns:
+            The content of the CSV file.
+        """
         buffer = io.StringIO()
         writer = csv.writer(buffer)
         writer.writerow(HEADERS)
@@ -22,7 +42,20 @@ class CsvExporter:
 
 
 class ExcelExporter:
+    """Export the stops of a day plan as an XLSX workbook."""
+
     def export(self, rows: Sequence[StopRow]) -> bytes:
+        """Return the rows as a workbook with a single "Day plan" sheet.
+
+        Args:
+            rows: The stops of the plan, in the order they should appear.
+
+        Returns:
+            The content of the XLSX file.
+
+        Raises:
+            RuntimeError: If the new workbook has no active sheet.
+        """
         workbook = Workbook()
         sheet = workbook.active
         if sheet is None:
@@ -37,9 +70,24 @@ class ExcelExporter:
 
 
 class PdfExporter:
-    """Numbered stops, place name and distance from the previous stop."""
+    """Export the stops of a day plan as a PDF table.
+
+    Unlike the CSV and XLSX exporters, the PDF does not use HEADERS. It only
+    shows the stop number, place name and distance from the previous stop.
+    """
 
     def export(self, rows: Sequence[StopRow]) -> bytes:
+        """Return the rows as a titled A4 PDF document.
+
+        The table header is repeated on every page. A missing distance, such
+        as for the first stop, is shown as "-".
+
+        Args:
+            rows: The stops of the plan, in the order they should appear.
+
+        Returns:
+            The content of the PDF file.
+        """
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4, title="Berlin day plan")
         data = [["Stop", "Name", "Distance from previous"]]
