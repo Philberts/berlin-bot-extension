@@ -6,7 +6,7 @@ from berlin_day_planner.map_exploration.application.map_explorer import (
 )
 
 METRIC_CRS = "EPSG:25833"  # ETRS89 / UTM zone 33N, metric, covers Berlin
-DEFAULT_N = 5
+DEFAULT_N = 3
 
 
 def get_nearest_neighbors(
