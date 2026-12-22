@@ -433,6 +433,7 @@ def _render_stops(day_plan: DayPlan, prefix: str) -> None:
         st.error(error)
     if changed:
         st.rerun()
+    st.button("Clear plan", key=_key(prefix, "clear_plan"), on_click=day_plan.clear_plan)
 
 
 def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None:
