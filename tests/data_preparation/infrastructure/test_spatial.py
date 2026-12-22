@@ -9,6 +9,10 @@ from berlin_day_planner.data_preparation.infrastructure.spatial import (
     assign_area,
 )
 
+from berlin_day_planner.data_preparation.infrastructure.spatial import (
+    find_nearby_named_pairs,
+)
+
 
 @pytest.fixture
 def areas():
@@ -71,3 +75,85 @@ def test_assign_area_boundary_point(points, areas):
     result = assign_area(points, areas, "Bezirk")
 
     assert pd.isna(result.loc[4, "Bezirk"])
+
+@pytest.fixture
+def nearby_points():
+    """Create named and unnamed POIs at different distances."""
+    return gpd.GeoDataFrame(
+        {
+            "name": [
+                "Cafe A",
+                "Cafe A",
+                "Museum B",
+                "Cafe C",
+                None,
+            ]
+        },
+        geometry=[
+            Point(13.44000, 52.48),
+            Point(13.44001, 52.48),
+            Point(13.44002, 52.48),
+            Point(13.45000, 52.48),
+            Point(13.44003, 52.48),
+        ],
+        crs="EPSG:4326",
+    )
+
+
+def test_find_nearby_named_pairs(nearby_points):
+    result = find_nearby_named_pairs(
+        nearby_points,
+        crs_metric="EPSG:25833",
+        distance_m=10,
+    )
+
+    actual = sorted(
+        result.itertuples(index=False, name=None)
+    )
+
+    assert actual == [
+        ("Cafe A", "Cafe A"),
+        ("Cafe A", "Museum B"),
+        ("Cafe A", "Museum B"),
+    ]
+
+
+def test_find_nearby_named_pairs_returns_plain_dataframe(
+    nearby_points,
+):
+    result = find_nearby_named_pairs(
+        nearby_points,
+        crs_metric="EPSG:25833",
+        distance_m=10,
+    )
+
+    assert isinstance(result, pd.DataFrame)
+    assert not isinstance(result, gpd.GeoDataFrame)
+    assert result.columns.tolist() == [
+        "name_left",
+        "name_right",
+    ]
+
+
+def test_find_nearby_named_pairs_uses_distance(
+    nearby_points,
+):
+    result = find_nearby_named_pairs(
+        nearby_points,
+        crs_metric="EPSG:25833",
+        distance_m=0.1,
+    )
+
+    assert result.empty
+
+
+def test_find_nearby_named_pairs_empty_dataset(
+    nearby_points,
+):
+    result = find_nearby_named_pairs(
+        nearby_points.iloc[0:0],
+        crs_metric="EPSG:25833",
+        distance_m=10,
+    )
+
+    assert result.empty

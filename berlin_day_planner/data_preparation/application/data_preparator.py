@@ -7,8 +7,8 @@ from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_areas,
 )
 from berlin_day_planner.data_preparation.infrastructure.spatial import assign_area
-from berlin_day_planner.data_preparation.domain.quality_report import (
-    QualityReport,
+from berlin_day_planner.data_preparation.infrastructure.quality_report_adapter import (
+    generate_quality_report,
 )
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.data_preparation.application.prepared_source import (
@@ -76,7 +76,7 @@ class DataPreparator:
         points = assign_area(points, plz, "PLZ")
         points = assign_area(points, districts, "Bezirk")
 
-        quality = QualityReport.generate(
+        quality = generate_quality_report(
             points,
             plz,
             source["subcat"],
