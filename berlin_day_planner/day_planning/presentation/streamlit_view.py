@@ -5,8 +5,8 @@ This module provides the user interface for building and editing a day plan:
 - Display the stops currently stored in the DayPlan, including the distance
   from the previous stop (taken from ``day_plan_table(day_plan)``).
 - Add a stop by searching for POIs in the current selection.
-- Add a stop from a dropdown of POIs nearest to a chosen stop of the plan
-  (by default the last one).
+- Add a stop from the starred suggestions nearest to the last stop of the plan,
+  shown directly below the stop list.
 - Configure how many nearest neighbors are suggested, with five as the default
   (the default comes from DEFAULT_N in
   ``day_planning.application.get_nearest_neighbors.py``).
@@ -328,11 +328,6 @@ def _poi_from_row(row: pd.Series) -> POI:
     )
 
 
-def _select_last_stop(day_plan: DayPlan, prefix: str) -> None:
-    """Makes the last stop the reference for 'nearest places' suggestions."""
-    st.session_state[_key(prefix, "reference")] = max(len(day_plan.stops) - 1, 0)
-
-
 def _stop_items(day_plan: DayPlan) -> list[dict[str, str]]:
     """Rows for the stop list component, based on day_plan_table()."""
     items = []
@@ -386,7 +381,6 @@ def _apply_stop_list_event(
     try:
         if event.get("type") == "remove":
             day_plan.remove(event["index"])
-            _select_last_stop(day_plan, prefix)
         elif event.get("type") == "reorder":
             _move_stop(day_plan, event["from_index"], event["to_index"])
         else:
@@ -405,7 +399,6 @@ def _add_stop(day_plan: DayPlan, poi: POI, prefix: str) -> None:
     except TypeError as exc:
         _flash_error(prefix, f"Could not add the stop: {exc}")
         return
-    _select_last_stop(day_plan, prefix)
 
 
 def _add_search_result(
@@ -422,16 +415,6 @@ def _add_search_result(
         _flash_error(prefix, f"Could not add this place: {exc}")
         return
     _add_stop(day_plan, poi, prefix)
-
-
-def _add_neighbour(
-    day_plan: DayPlan, neighbours: list[POI], choice_key: str, prefix: str
-) -> None:
-    index = st.session_state.get(choice_key)
-    if not isinstance(index, int) or not 0 <= index < len(neighbours):
-        _flash_error(prefix, "The chosen place is no longer in the suggestions.")
-        return
-    _add_stop(day_plan, neighbours[index], prefix)
 
 
 # --------------------------------------------------------------------------- #
@@ -503,9 +486,15 @@ def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None
     )
 
 
-def _render_nearby(
+def _render_suggestions(
     day_plan: DayPlan, selection: ExplorationResult, prefix: str
 ) -> None:
+    """Shows clickable suggestions near the last stop."""
+    stops = day_plan.stops
+    if not stops:
+        return
+    reference = stops[-1]
+
     n_neighbors = int(
         st.number_input(
             "Number of suggestions",
@@ -515,23 +504,6 @@ def _render_nearby(
             key=_key(prefix, "n_neighbors"),
         )
     )
-    stops = day_plan.stops
-    if not stops:
-        st.info("Add a first stop (for example via search) to get suggestions near it.")
-        return
-
-    reference_key = _key(prefix, "reference")
-    current = st.session_state.get(reference_key)
-    if not isinstance(current, int) or not 0 <= current < len(stops):
-        _select_last_stop(day_plan, prefix)
-    reference_index = st.selectbox(
-        "Suggest places near",
-        options=list(range(len(stops))),
-        format_func=lambda i: f"{i + 1}. {stops[i].name}",
-        key=reference_key,
-    )
-    reference = stops[reference_index]
-
     try:
         neighbours = get_nearest_neighbors(
             reference, selection, n_neighbors=n_neighbors
@@ -543,26 +515,16 @@ def _render_nearby(
         st.info("There are no other places in the current selection.")
         return
 
-    labels = [
-        f"{poi.name} ({poi.kind}) — "
-        f"{_format_distance(distance_between_pois(reference, poi))}"
-        f"{' · already in plan' if poi in stops else ''}"
-        for poi in neighbours
-    ]
-    choice_key = _key(prefix, f"nearby_choice_{reference.place_id}_{n_neighbors}")
-    st.caption("Straight-line distance from the chosen stop, closest first.")
-    st.selectbox(
-        "Next stop",
-        options=list(range(len(neighbours))),
-        format_func=labels.__getitem__,
-        key=choice_key,
-    )
-    st.button(
-        "Add stop",
-        key=_key(prefix, "add_nearby"),
-        on_click=_add_neighbour,
-        args=(day_plan, neighbours, choice_key, prefix),
-    )
+    st.caption(f"Suggestions near {reference.name} (straight-line, closest first)")
+    for i, poi in enumerate(neighbours):
+        distance = _format_distance(distance_between_pois(reference, poi))
+        in_plan = " · already in plan" if poi in stops else ""
+        st.button(
+            f"⭐ {poi.name} ({poi.kind}) — {distance}{in_plan}",
+            key=_key(prefix, f"suggestion_{reference.place_id}_{i}"),
+            on_click=_add_stop,
+            args=(day_plan, poi, prefix),
+        )
 
 
 def _build_export_day_plan() -> ExportDayPlan:
@@ -640,16 +602,16 @@ def render_day_planner(
 
     _render_stops(day_plan, key_prefix)
 
-    st.markdown("**Add a stop**")
     places = exploration_result.pois
-    if places is None or len(places) == 0:
-        st.info("The current selection contains no places to add.")
+    has_places = places is not None and len(places) > 0
+    if has_places:
+        _render_suggestions(day_plan, exploration_result, key_prefix)
+
+    st.markdown("**Add a stop**")
+    if has_places:
+        _render_search(day_plan, places, key_prefix)
     else:
-        search_tab, nearby_tab = st.tabs(["Search", "Nearest to a stop"])
-        with search_tab:
-            _render_search(day_plan, places, key_prefix)
-        with nearby_tab:
-            _render_nearby(day_plan, exploration_result, key_prefix)
+        st.info("The current selection contains no places to add.")
 
     _render_export(
         day_plan,
