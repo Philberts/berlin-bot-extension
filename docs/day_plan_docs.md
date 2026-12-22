@@ -77,13 +77,16 @@ reordering and clearing.
 
 ## Exporting Day Plans
 
-Exporting uses a small factory pattern to keep format selection separate from
+Exporting uses the Strategy pattern to keep format selection separate from
 the file-format implementations:
 
-- `CsvExporter`, `ExcelExporter` and `PdfExporter` implement the
-  `DayPlanExporter` protocol. Each converts prepared `StopRow` values into
-  bytes for its format.
+- `CsvExporter`, `ExcelExporter` and `PdfExporter` are interchangeable
+  strategies implementing the `DayPlanExporter` protocol. Each converts
+  prepared `StopRow` values into bytes for its format.
 - `_build_export_day_plan()` in
+  `berlin_day_planner/day_planning/presentation/streamlit_view.py` is a simple
+  factory function: it creates an `ExportDayPlan` use case and registers one
+  exporter for each `ExportFormat`. The insertion order puts PDF first in the UI.
   `berlin_day_planner/day_planning/presentation/streamlit_view.py` acts as the
   factory: it creates an `ExportDayPlan` use case and registers one exporter
   for each `ExportFormat`. The insertion order puts PDF first in the UI.
