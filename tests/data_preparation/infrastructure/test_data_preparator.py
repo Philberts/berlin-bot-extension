@@ -6,19 +6,20 @@ import pytest
 
 from core.methods import prepare_source
 
-from berlin_day_planner.data_preparation.application.data_preparator import (
-    DataPreparator,
-)
-
 from berlin_day_planner.data_preparation.domain.poi import POI
 
 from berlin_day_planner.data_preparation.domain.quality_report import (
     QualityReport,
 )
 
-from berlin_day_planner.data_preparation.application.prepared_source import (
+from berlin_day_planner.data_preparation.infrastructure.data_preparator import (
+    DataPreparator,
+)
+
+from berlin_day_planner.data_preparation.infrastructure.prepared_source import (
     PreparedSource,
 )
+
 
 @pytest.fixture
 def source_config(tmp_path):

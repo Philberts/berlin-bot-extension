@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 
-import geopandas as gpd
 import pandas as pd
 
 
@@ -27,66 +26,51 @@ class QualityReport:
     @classmethod
     def generate(
         cls,
-        gdf_points,
-        gdf_areas,
-        subcat=None,
+        points: pd.DataFrame,
+        areas: pd.DataFrame,
+        subcat: str | None = None,
         *,
-        crs_metric,
-        dup_distance_m,
-        berlin_lat,
-        berlin_lon,
-    ):
-        """Generate a quality report for a prepared OSM dataset."""
+        nearby_pairs: pd.DataFrame,
+        dup_distance_m: float,
+        berlin_lat: tuple[float, float],
+        berlin_lon: tuple[float, float],
+    ) -> "QualityReport":
+        """Evaluate quality metrics using non-geographical data."""
 
         # Object completeness
-        n_objects = len(gdf_points)
-        n_without_name = int(gdf_points["name"].isna().sum())
+        n_objects = len(points)
+        n_without_name = int(points["name"].isna().sum())
 
         subcategory = None
         n_without_subcategory = None
 
-        if subcat and subcat in gdf_points.columns:
+        if subcat and subcat in points.columns:
             subcategory = subcat
             n_without_subcategory = int(
-                gdf_points[subcat].isna().sum()
+                points[subcat].isna().sum()
             )
 
         # Near-duplicates
-        named = gdf_points.loc[
-            gdf_points["name"].notna(), ["name", "geometry"]
-        ].to_crs(crs_metric)
-
-        pairs = gpd.sjoin(
-            named,
-            named,
-            predicate="dwithin",
-            distance=dup_distance_m,
+        n_near_duplicates = int(
+            (nearby_pairs["name_left"] == nearby_pairs["name_right"]).sum()
         )
 
-        pairs = pairs[
-            (pairs.index < pairs["index_right"])
-            & (pairs["name_left"] == pairs["name_right"])
-        ]
-
-        n_near_duplicates = len(pairs)
-
         # Geographical checks
-        n_outside_plz = int(gdf_points["PLZ"].isna().sum())
+        n_outside_plz = int(points["PLZ"].isna().sum())
 
         plausible = (
-            gdf_points.geometry.y.between(*berlin_lat)
-            & gdf_points.geometry.x.between(*berlin_lon)
+            points["lat"].between(*berlin_lat)
+            & points["lon"].between(*berlin_lon)
         )
 
         n_implausible_coordinates = int((~plausible).sum())
 
         # Postal code consistency
-        has_pc = gdf_points["addr:postcode"].notna()
-
+        has_pc = points["addr:postcode"].notna()
         n_with_postcode = int(has_pc.sum())
 
-        both = gdf_points[
-            has_pc & gdf_points["PLZ"].notna()
+        both = points[
+            has_pc & points["PLZ"].notna()
         ]
 
         same = (
@@ -98,9 +82,8 @@ class QualityReport:
         n_matching_postcodes = int(same.sum())
 
         # Areas without POIs
-        empty = ~gdf_areas["PLZ"].isin(gdf_points["PLZ"])
-
-        n_plz_areas = len(gdf_areas)
+        empty = ~areas["PLZ"].isin(points["PLZ"])
+        n_plz_areas = len(areas)
         n_empty_plz_areas = int(empty.sum())
 
         return cls(
