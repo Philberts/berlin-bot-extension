@@ -11,7 +11,7 @@ from berlin_day_planner.data_preparation.infrastructure.quality_report_adapter i
     generate_quality_report,
 )
 from berlin_day_planner.data_preparation.domain.poi import POI
-from berlin_day_planner.data_preparation.application.prepared_source import (
+from berlin_day_planner.data_preparation.infrastructure.prepared_source import (
     PreparedSource,
 )
 

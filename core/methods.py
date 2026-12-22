@@ -18,7 +18,7 @@ from berlin_day_planner.data_preparation.infrastructure.data_loader import (
     load_osm_points as _load_osm_points,
 )
 
-from berlin_day_planner.data_preparation.application.data_preparator import (
+from berlin_day_planner.data_preparation.infrastructure.data_preparator import (
     DataPreparator,
 )
 
