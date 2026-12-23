@@ -36,6 +36,7 @@
 | Function / module | Target file | Split needed? |
 |---|---|---|
 |`nearest_day_planner_places`|`day_planning/application/`get_nearest_neighbors.py|**No.** Does not act on the DayPlan object, stateless, just returns 5 nearest places, based on a selection of places and a target -> Possible to think about putting it in Map Exploration|
-|`day_planner_distance`|`day_planning/domain`/distance.py|**No**, it is our rule of calculating distances (straight lines for now), maybe in future there will be other distances based on real Routing |
+| `day_planner_distance` (old function; now represented by the `TravelEstimator` protocol and `TravelEstimate`) | `day_planning/domain/travel.py` | No — defines the domain-facing contract and result for estimating travel, without depending on coordinate-transformation libraries. |
+| `day_planner_distance` (old function; straight-line adapter implementation) | `day_planning/infrastructure/straight_line_estimator.py` | No — `StraightLineEstimator` implements `TravelEstimator`; uses `pyproj` to transform coordinates and calculates straight-line distance and estimated walking duration. |
 |`day_plan_table`|`day_planning/presentation/`day_plan_table.py|**No**, it is for the ChatAssistant. Just reads out the DayPlan object and formats it.|
 |`render_day_planner`|`day_planning/presentation`/streamlit_view.py| **Yes, mixes UI and domain logic.** This function **implicitly** holds the methods to `add` and  `reset` the dayplan. There is need for a DayPlan class that takes these responsibilities in `day_planning/domain/`day_plan.py. Besides that, the actual UI-Widget of the day_planner should go to files stated in the previous cell.|
