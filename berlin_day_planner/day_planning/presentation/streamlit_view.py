@@ -381,8 +381,10 @@ def _apply_stop_list_event(
         return False, f"Could not update the plan: {exc}"
     return True, None
 
+
 def _escape_md(text: str) -> str:
     return re.sub(r"([\\`*_\[\]<>#~$:|])", r"\\\1", text)
+
 
 # --------------------------------------------------------------------------- #
 # Callbacks (run before the script reruns, so the plan is current when drawn)
