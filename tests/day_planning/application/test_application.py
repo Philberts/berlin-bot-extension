@@ -6,6 +6,7 @@ from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.day_planning.application.get_nearest_neighbors import (
     get_nearest_neighbors,
 )
+from berlin_day_planner.day_planning.application.search_places import search_places
 from berlin_day_planner.map_exploration.application.map_explorer import (
     ExplorationResult,
 )
@@ -86,3 +87,48 @@ def test_get_nearest_neighbors_caps_at_available_candidates(
     neighbors = get_nearest_neighbors(origin_poi, explo_result, 10)
 
     assert len(neighbors) == len(explo_result.pois) - 1
+
+
+def test_search_places_filters_deduplicates_and_sorts() -> None:
+    places = pd.DataFrame(
+        {
+            "place_id": ["1", "2", "2", "3"],
+            "name": ["Zoo", "Museum Alpha", "Museum Alpha", "Cafe"],
+            "kind": ["zoo", "museum", "museum", "cafe"],
+        }
+    )
+
+    matches, total = search_places(places, "museum")
+
+    assert total == 1
+    assert matches["place_id"].tolist() == ["2"]
+
+
+def test_search_places_searches_names_and_kinds_case_insensitively() -> None:
+    places = pd.DataFrame(
+        {
+            "place_id": ["1", "2", "3"],
+            "name": ["Alex Museum", "Cafe Berlin", None],
+            "kind": ["gallery", "CAFE", "museum"],
+        }
+    )
+
+    matches, total = search_places(places, "museum")
+
+    assert total == 2
+    assert set(matches["place_id"]) == {"1", "3"}
+
+
+def test_search_places_caps_results_and_reports_unbounded_total() -> None:
+    places = pd.DataFrame(
+        {
+            "place_id": ["1", "2", "3"],
+            "name": ["Museum C", "Museum A", "Museum B"],
+            "kind": ["museum", "museum", "museum"],
+        }
+    )
+
+    matches, total = search_places(places, "museum", max_results=2)
+
+    assert total == 3
+    assert matches["name"].tolist() == ["Museum A", "Museum B"]

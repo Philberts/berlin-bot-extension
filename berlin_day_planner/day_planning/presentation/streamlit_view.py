@@ -35,6 +35,7 @@ Streamlit.
 
 from __future__ import annotations
 
+import re
 import tempfile
 from functools import cache
 from pathlib import Path
@@ -53,6 +54,7 @@ from berlin_day_planner.day_planning.application.ports import (
     ExportDayPlan,
     ExportFormat,
 )
+from berlin_day_planner.day_planning.application.search_places import search_places
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
 from berlin_day_planner.day_planning.domain.travel import (
     TravelEstimator,
@@ -379,6 +381,8 @@ def _apply_stop_list_event(
         return False, f"Could not update the plan: {exc}"
     return True, None
 
+def _escape_md(text: str) -> str:
+    return re.sub(r"([\\`*_\[\]<>#~$:|])", r"\\\1", text)
 
 # --------------------------------------------------------------------------- #
 # Callbacks (run before the script reruns, so the plan is current when drawn)
@@ -392,9 +396,8 @@ def _add_stop(day_plan: DayPlan, poi: POI, prefix: str) -> None:
 
 
 def _add_search_result(
-    day_plan: DayPlan, matches: pd.DataFrame, choice_key: str, prefix: str
+    day_plan: DayPlan, matches: pd.DataFrame, place_id: object, prefix: str
 ) -> None:
-    place_id = st.session_state.get(choice_key)
     rows = matches.loc[matches["place_id"] == place_id]
     if rows.empty:
         _flash_error(prefix, "The chosen place is no longer in the search results.")
@@ -437,6 +440,8 @@ def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None
         "Search places by name or kind",
         key=_key(prefix, "search_query"),
         placeholder="e.g. museum",
+        type="search",
+        live=True,
     ).strip()
     if not query:
         st.caption(
@@ -444,43 +449,33 @@ def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None
         )
         return
 
-    names = places["name"].fillna("").astype(str)
-    kinds = places["kind"].fillna("").astype(str)
-    mask = names.str.contains(query, case=False, regex=False) | kinds.str.contains(
-        query, case=False, regex=False
-    )
-    matches = places.loc[mask].drop_duplicates("place_id")
+    matches, total = search_places(places, query, max_results=MAX_SEARCH_RESULTS)
     if matches.empty:
         st.info(f"No place matches '{query}'.")
         return
-    total = len(matches)
-    matches = matches.sort_values("name").head(MAX_SEARCH_RESULTS)
     if total > len(matches):
         st.caption(
             f"""Showing {len(matches)} of {total} matches. 
             Refine your search to narrow it down."""
         )
 
-    labels = {
-        place_id: f"{name} ({kind})"
+    with st.container(border=True, gap=None):
         for place_id, name, kind in zip(
             matches["place_id"], matches["name"], matches["kind"], strict=True
-        )
-    }
-    # The key contains the query: a new result list gets a fresh widget state.
-    choice_key = _key(prefix, f"search_choice_{query.lower()}")
-    st.selectbox(
-        "Matching places",
-        options=list(labels),
-        format_func=labels.__getitem__,
-        key=choice_key,
-    )
-    st.button(
-        "Add stop",
-        key=_key(prefix, "add_search"),
-        on_click=_add_search_result,
-        args=(day_plan, matches, choice_key, prefix),
-    )
+        ):
+            label = "Unnamed place" if pd.isna(name) else _escape_md(str(name))
+            if not pd.isna(kind) and str(kind):
+                label += f"  :gray[{_escape_md(str(kind))}]"
+
+            if st.button(
+                label,
+                key=_key(prefix, f"add_search_{place_id}"),
+                icon=":material/add:",
+                type="tertiary",
+                on_click=_add_search_result,
+                args=(day_plan, matches, place_id, prefix),
+            ):
+                st.rerun()  # only needed if you use @st.fragment
 
 
 def _render_suggestions(
