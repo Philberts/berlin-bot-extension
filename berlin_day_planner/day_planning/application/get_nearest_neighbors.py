@@ -1,11 +1,12 @@
+import pandas as pd
 from geopandas import GeoDataFrame
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.map_exploration.application.map_explorer import (
     ExplorationResult,
 )
+from berlin_day_planner.shared.shared_constants import METRIC_CRS
 
-METRIC_CRS = "EPSG:25833"  # ETRS89 / UTM zone 33N, metric, covers Berlin
 DEFAULT_N = 3
 
 
@@ -68,12 +69,13 @@ def get_nearest_neighbors(
     lats = nearest["lat"].to_numpy(dtype=float, na_value=float("nan"))
     lons = nearest["lon"].to_numpy(dtype=float, na_value=float("nan"))
 
+    # TODO: Move the missing-name fallback to a constant in data_preparation.domain.poi.
     return [
         POI(
             osm_type=str(osm_type),
             osm_id=str(osm_id),
-            name=str(name),
-            kind=str(kind),
+            name="Unnamed place" if pd.isna(name) else str(name),
+            kind="" if pd.isna(kind) else str(kind),
             lat=float(lat),
             lon=float(lon),
         )

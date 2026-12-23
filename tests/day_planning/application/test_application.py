@@ -57,6 +57,20 @@ def test_get_nearest_neighbors_returns_closest_first(
     ]
 
 
+def test_get_nearest_neighbors_normalizes_missing_name_and_kind(
+    origin_poi: POI, explo_result: ExplorationResult
+) -> None:
+    explo_result.pois.loc[
+        explo_result.pois["place_id"] == "node:2", ["name", "kind"]
+    ] = None
+
+    neighbors = get_nearest_neighbors(origin_poi, explo_result, 3)
+    neighbor = next(poi for poi in neighbors if poi.place_id == "node:2")
+
+    assert neighbor.name == "Unnamed place"
+    assert neighbor.kind == ""
+
+
 def test_get_nearest_neighbors_rejects_unknown_origin(
     explo_result: ExplorationResult,
 ) -> None:

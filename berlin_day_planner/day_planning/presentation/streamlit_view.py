@@ -320,11 +320,12 @@ def _format_distance(metres: float) -> str:
 
 def _poi_from_row(row: pd.Series) -> POI:
     """Builds a POI from one row of the exploration result (same fields as  domain)."""
+    # TODO: Move the missing-name fallback to a constant in data_preparation.domain.poi.
     return POI(
         osm_type=str(row["osm_type"]),
         osm_id=str(row["osm_id"]),
-        name=str(row["name"]),
-        kind=str(row["kind"]),
+        name="Unnamed place" if pd.isna(row["name"]) else str(row["name"]),
+        kind="" if pd.isna(row["kind"]) else str(row["kind"]),
         lat=float(row["lat"]),
         lon=float(row["lon"]),
     )
