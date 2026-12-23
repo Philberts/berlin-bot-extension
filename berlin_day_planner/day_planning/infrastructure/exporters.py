@@ -73,14 +73,15 @@ class PdfExporter:
     """Export the stops of a day plan as a PDF table.
 
     Unlike the CSV and XLSX exporters, the PDF does not use HEADERS. It only
-    shows the stop number, place name and distance from the previous stop.
+    shows the stop number, place name, distance, and travel time from the
+    previous stop.
     """
 
     def export(self, rows: Sequence[StopRow]) -> bytes:
         """Return the rows as a titled A4 PDF document.
 
-        The table header is repeated on every page. A missing distance, such
-        as for the first stop, is shown as "-".
+        The table header is repeated on every page. Missing distance and travel
+        time, such as for the first stop, are shown as "-".
 
         Args:
             rows: The stops of the plan, in the order they should appear.
@@ -90,14 +91,26 @@ class PdfExporter:
         """
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4, title="Berlin day plan")
-        data = [["Stop", "Name", "Distance from previous"]]
+        data = [
+            [
+                "Stop",
+                "Name",
+                "Distance from previous",
+                "Travel time from previous",
+            ]
+        ]
         for row in rows:
             distance = (
                 "-"
                 if row.distance_from_previous_m is None
                 else f"{row.distance_from_previous_m} m"
             )
-            data.append([str(row.stop), row.name, distance])
+            travel_time = (
+                "-"
+                if row.travel_time_from_previous_min is None
+                else f"{row.travel_time_from_previous_min} min"
+            )
+            data.append([str(row.stop), row.name, distance, travel_time])
         table = Table(data, repeatRows=1)
         table.setStyle(
             TableStyle(

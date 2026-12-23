@@ -1,9 +1,12 @@
 import csv
 import io
 
+import pytest
 from openpyxl import load_workbook
+from reportlab.platypus import Table as ReportLabTable
 
 from berlin_day_planner.day_planning.application.export_rows import HEADERS, StopRow
+from berlin_day_planner.day_planning.infrastructure import exporters
 from berlin_day_planner.day_planning.infrastructure.exporters import (
     CsvExporter,
     ExcelExporter,
@@ -78,3 +81,29 @@ def test_pdf_exporter_returns_a_pdf_document_for_all_rows() -> None:
 
     assert content.startswith(b"%PDF-")
     assert content.rstrip().endswith(b"%%EOF")
+
+
+def test_pdf_exporter_includes_travel_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured_data: list[list[list[str]]] = []
+    original_table = exporters.Table
+
+    def capture_table(data: list[list[str]], repeatRows: int = 0) -> ReportLabTable:
+        captured_data.append(data)
+        return original_table(data, repeatRows=repeatRows)
+
+    monkeypatch.setattr(exporters, "Table", capture_table)
+
+    PdfExporter().export(stop_rows())
+
+    assert captured_data[0] == [
+        [
+            "Stop",
+            "Name",
+            "Distance from previous",
+            "Travel time from previous",
+        ],
+        ["1", "Café Einstein Stammhaus", "-", "-"],
+        ["2", "Tempelhofer Feld", "4800 m", "104 min"],
+    ]
