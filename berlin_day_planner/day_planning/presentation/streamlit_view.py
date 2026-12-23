@@ -430,9 +430,38 @@ def _render_stops(
         st.error(error)
     if changed:
         st.rerun()
-    st.button(
-        "Clear plan", key=_key(prefix, "clear_plan"), on_click=day_plan.clear_plan
+
+
+def _render_plan_controls(
+    day_plan: DayPlan, prefix: str, *, show_suggestion_count: bool
+) -> int:
+    if not day_plan.stops:
+        return DEFAULT_N
+
+    heading, clear_action, suggestion_count = st.columns(
+        [5, 1.4, 1], vertical_alignment="bottom"
     )
+    with heading:
+        st.markdown("**Your stops**")
+    with clear_action:
+        st.button(
+            "Clear plan",
+            key=_key(prefix, "clear_plan"),
+            on_click=day_plan.clear_plan,
+        )
+    if show_suggestion_count:
+        with suggestion_count:
+            return int(
+                st.number_input(
+                    "Suggestions",
+                    min_value=1,
+                    value=DEFAULT_N,
+                    step=1,
+                    key=_key(prefix, "n_neighbors"),
+                    help="Number of nearby places to show.",
+                )
+            )
+    return DEFAULT_N
 
 
 def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None:
@@ -483,6 +512,7 @@ def _render_suggestions(
     selection: ExplorationResult,
     prefix: str,
     travel_estimator: TravelEstimator,
+    n_neighbors: int,
 ) -> None:
     """Shows clickable suggestions near the last stop."""
     stops = day_plan.stops
@@ -490,15 +520,6 @@ def _render_suggestions(
         return
     reference = stops[-1]
 
-    n_neighbors = int(
-        st.number_input(
-            "Number of suggestions",
-            min_value=1,
-            value=DEFAULT_N,
-            step=1,
-            key=_key(prefix, "n_neighbors"),
-        )
-    )
     try:
         neighbours = get_nearest_neighbors(
             reference, selection, n_neighbors=n_neighbors
@@ -510,7 +531,6 @@ def _render_suggestions(
         st.info("There are no other places in the current selection.")
         return
 
-    st.caption(f"Suggestions near {reference.name} (straight-line, closest first)")
     for i, poi in enumerate(neighbours):
         distance = _format_distance(travel_estimator(reference, poi).distance_m)
         in_plan = " · already in plan" if poi in stops else ""
@@ -597,12 +617,25 @@ def render_day_planner(
     if flash:
         st.error(flash)
 
-    _render_stops(day_plan, travel_estimator, key_prefix)
-
     places = exploration_result.pois
     has_places = places is not None and len(places) > 0
-    if has_places:
-        _render_suggestions(day_plan, exploration_result, key_prefix, travel_estimator)
+    n_neighbors = _render_plan_controls(
+        day_plan, key_prefix, show_suggestion_count=has_places
+    )
+    if has_places and day_plan.stops:
+        plan_column, suggestions_column = st.columns([2, 1])
+        with plan_column:
+            _render_stops(day_plan, travel_estimator, key_prefix)
+        with suggestions_column:
+            _render_suggestions(
+                day_plan,
+                exploration_result,
+                key_prefix,
+                travel_estimator,
+                n_neighbors,
+            )
+    else:
+        _render_stops(day_plan, travel_estimator, key_prefix)
 
     st.markdown("**Add a stop**")
     if has_places:
