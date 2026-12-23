@@ -1,0 +1,86 @@
+"""
+This file will test the DayPlan class using pytest.
+"""
+
+import pytest
+
+from berlin_day_planner.data_preparation.domain.poi import POI
+from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+
+
+def test_init_day_plan(day_plan: DayPlan, bar_poi: POI) -> None:
+    """Test initialization of DayPlan with a POI"""
+    assert day_plan.stops == [bar_poi]
+
+
+def test_add(bar_poi: POI) -> None:
+    day_plan = DayPlan()
+    day_plan.add(bar_poi)
+    # successfully add it
+    assert bar_poi in day_plan.stops
+    # reassure length of stops is now 1
+    assert len(day_plan.stops) == 1
+    # explicity fail adding of objects that are not POI
+    with pytest.raises(TypeError):
+        day_plan.add(["bar", "abd"])  # type:ignore
+
+
+def test_remove(
+    bar_poi: POI,
+    park_poi: POI,
+    day_plan_duplicate_stops: DayPlan,
+) -> None:
+    day_plan_duplicate_stops.remove(1)  # removes cafe_poi
+    assert day_plan_duplicate_stops.stops == [bar_poi, bar_poi]
+    day_plan_duplicate_stops.remove(0)
+    assert day_plan_duplicate_stops.stops == [bar_poi]
+
+    # Explicitly reject values that are not valid indexes
+    with pytest.raises(TypeError):
+        day_plan_duplicate_stops.remove("0")  # type:ignore
+    with pytest.raises(TypeError):
+        day_plan_duplicate_stops.remove(bar_poi)  # type:ignore
+
+    # Test Valid Indices (non negative and not bigger than list)
+    populated_plan = DayPlan(stops=[bar_poi, park_poi])
+    with pytest.raises(IndexError):
+        populated_plan.remove(-1)
+    with pytest.raises(IndexError):
+        populated_plan.remove(2)
+
+
+def test_clear_plan(day_plan_2_stops: DayPlan) -> None:
+    # Sanity Check
+    assert len(day_plan_2_stops.stops) == 2
+    day_plan_2_stops.clear_plan()
+    assert day_plan_2_stops.stops == []
+
+
+def test_reorder(
+    day_plan_2_stops: DayPlan,
+    day_plan_duplicate_stops: DayPlan,
+    bar_poi: POI,
+    cafe_poi: POI,
+) -> None:
+    day_plan_2_stops.reorder(0, 1)
+    assert day_plan_2_stops.stops == [cafe_poi, bar_poi]
+
+    day_plan_duplicate_stops.reorder(2, 1)
+    assert day_plan_duplicate_stops.stops == [bar_poi, bar_poi, cafe_poi]
+
+    # Check that both parameters are ints
+    with pytest.raises(TypeError):
+        day_plan_2_stops.reorder("0", 1)  # type:ignore
+    with pytest.raises(TypeError):
+        day_plan_2_stops.reorder(0, 1.5)  # type:ignore
+    # Check valid index ranges
+    with pytest.raises(IndexError):
+        day_plan_2_stops.reorder(-1, 1)
+    with pytest.raises(IndexError):
+        day_plan_2_stops.reorder(0, 2)
+
+
+# def test_add_route(route):
+#     pass
+
+# TODO: Test the streamlit components
