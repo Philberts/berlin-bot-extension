@@ -347,23 +347,8 @@ def _stop_items(
 
 
 def _move_stop(day_plan: DayPlan, from_index: int, to_index: int) -> None:
-    """
-    Moves the stop at from_index to to_index using only DayPlan.reorder.
-
-    DayPlan.reorder identifies a stop by value and always moves its first
-    occurrence, which is ambiguous when the same POI is in the plan twice.
-    Fixing the positions from the back to the front avoids that: everything
-    behind the current position is already final, and the first occurrence of
-    the wanted POI is always inside the part that is still open.
-    """
-    count = len(day_plan.stops)
-    if not (0 <= from_index < count and 0 <= to_index < count):
-        raise IndexError("Stop position is outside the plan")
-    wanted = list(day_plan.stops)
-    wanted.insert(to_index, wanted.pop(from_index))
-    for position in range(count - 1, 0, -1):
-        if day_plan.stops[position] != wanted[position]:
-            day_plan.reorder(wanted[position], position)
+    """Move the stop at from_index to to_index."""
+    day_plan.reorder(from_index, to_index)
 
 
 def _apply_stop_list_event(

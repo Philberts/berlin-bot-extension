@@ -56,23 +56,28 @@ def test_clear_plan(day_plan_2_stops: DayPlan) -> None:
     assert day_plan_2_stops.stops == []
 
 
-def test_reorder(day_plan_2_stops: DayPlan, bar_poi: POI, park_poi: POI) -> None:
-    day_plan_2_stops.reorder(bar_poi, 1)
-    # Check that indeed bar_poi switched from index 0 to 1
-    assert day_plan_2_stops.stops[1] == bar_poi
-    # Check that Parameters given are POI and int
+def test_reorder(
+    day_plan_2_stops: DayPlan,
+    day_plan_duplicate_stops: DayPlan,
+    bar_poi: POI,
+    cafe_poi: POI,
+) -> None:
+    day_plan_2_stops.reorder(0, 1)
+    assert day_plan_2_stops.stops == [cafe_poi, bar_poi]
+
+    day_plan_duplicate_stops.reorder(2, 1)
+    assert day_plan_duplicate_stops.stops == [bar_poi, bar_poi, cafe_poi]
+
+    # Check that both parameters are ints
     with pytest.raises(TypeError):
-        day_plan_2_stops.reorder("Not a POI", 1)  # type:ignore
+        day_plan_2_stops.reorder("0", 1)  # type:ignore
     with pytest.raises(TypeError):
-        day_plan_2_stops.reorder(bar_poi, 1.5)  # type:ignore
-    # Check valid value range of target position
-    with pytest.raises(ValueError):
-        day_plan_2_stops.reorder(bar_poi, -1)
+        day_plan_2_stops.reorder(0, 1.5)  # type:ignore
+    # Check valid index ranges
     with pytest.raises(IndexError):
-        day_plan_2_stops.reorder(bar_poi, 2)
-    # Check that poi actually is in the DayPlan.stops
-    with pytest.raises(ValueError):
-        day_plan_2_stops.reorder(park_poi, 1)
+        day_plan_2_stops.reorder(-1, 1)
+    with pytest.raises(IndexError):
+        day_plan_2_stops.reorder(0, 2)
 
 
 # def test_add_route(route):

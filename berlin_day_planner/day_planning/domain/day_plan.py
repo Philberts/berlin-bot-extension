@@ -57,36 +57,24 @@ class DayPlan:
         """Remove all stops from the plan."""
         self.stops.clear()
 
-    def reorder(self, poi: POI, target_pos: int):
-        """Move a POI to a new position in the plan.
-
-        If the POI occurs more than once, only the first occurrence is moved.
+    def reorder(self, from_index: int, to_index: int) -> None:
+        """Move the stop at one index to another position in the plan.
 
         Args:
-            poi: The POI to move.
-            target_pos: Zero-based position the POI should end up at.
+            from_index: Zero-based position of the stop to move.
+            to_index: Zero-based position the stop should end up at.
 
         Raises:
-            TypeError: If poi is not a POI or target_pos is not an int.
-            ValueError: If target_pos is negative or poi is not in the plan.
-            IndexError: If target_pos is past the last position.
+            TypeError: If either index is not an int.
+            IndexError: If either index is outside the stops list.
         """
-        if not isinstance(poi, POI):
-            raise TypeError("POIs to be reordered in DayPlan must be of type POI")
-        if not isinstance(target_pos, int):
-            raise TypeError("Target position for reordering must be of type int")
-        if target_pos < 0:
-            raise ValueError("Target position must be non-negative")
-        if target_pos > (len(self.stops) - 1):
-            raise IndexError("Cannot reorder into a position that exceeds the list")
-        if poi not in self.stops:
-            raise ValueError("POI that shall be reordered is not in stops list")
-        # Find index of start_poi
-        idx = self.stops.index(poi)
-        # Pop element from stops list
-        poi = self.stops.pop(idx)
-        # Insert Element at target position
-        self.stops.insert(target_pos, poi)
+        if not isinstance(from_index, int) or not isinstance(to_index, int):
+            raise TypeError("Indices must be of type int")
+        if not (0 <= from_index < len(self.stops)):
+            raise IndexError("From index is outside the stops list")
+        if not (0 <= to_index < len(self.stops)):
+            raise IndexError("To index is outside the stops list")
+        self.stops.insert(to_index, self.stops.pop(from_index))
 
 
 # TODO: Implement Routing,using actual libraries for Routing
