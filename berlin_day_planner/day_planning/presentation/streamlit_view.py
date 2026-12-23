@@ -54,7 +54,9 @@ from berlin_day_planner.day_planning.application.ports import (
     ExportFormat,
 )
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
-from berlin_day_planner.day_planning.domain.distance import distance_between_pois
+from berlin_day_planner.day_planning.domain.travel import (
+    TravelEstimator,
+)
 from berlin_day_planner.day_planning.infrastructure.exporters import (
     CsvExporter,
     ExcelExporter,
@@ -328,10 +330,12 @@ def _poi_from_row(row: pd.Series) -> POI:
     )
 
 
-def _stop_items(day_plan: DayPlan) -> list[dict[str, str]]:
+def _stop_items(
+    day_plan: DayPlan, travel_estimator: TravelEstimator
+) -> list[dict[str, str]]:
     """Rows for the stop list component, based on day_plan_table()."""
     items = []
-    for row in day_plan_table(day_plan).itertuples(index=False):
+    for row in day_plan_table(day_plan, travel_estimator).itertuples(index=False):
         parts = [str(row.kind)]
         if not pd.isna(row.distance_from_previous_m):  # type:ignore
             parts.append(
@@ -420,13 +424,17 @@ def _add_search_result(
 # --------------------------------------------------------------------------- #
 # Sections
 # --------------------------------------------------------------------------- #
-def _render_stops(day_plan: DayPlan, prefix: str) -> None:
+def _render_stops(
+    day_plan: DayPlan, travel_estimator: TravelEstimator, prefix: str
+) -> None:
     if not day_plan.stops:
         st.info("Your plan is empty. Add a first stop below.")
         return
 
     event = _stop_list_component()(
-        items=_stop_items(day_plan), key=_key(prefix, "stop_list"), default=None
+        items=_stop_items(day_plan, travel_estimator),
+        key=_key(prefix, "stop_list"),
+        default=None,
     )
     changed, error = _apply_stop_list_event(day_plan, event, prefix)
     if error:
@@ -490,7 +498,10 @@ def _render_search(day_plan: DayPlan, places: pd.DataFrame, prefix: str) -> None
 
 
 def _render_suggestions(
-    day_plan: DayPlan, selection: ExplorationResult, prefix: str
+    day_plan: DayPlan,
+    selection: ExplorationResult,
+    prefix: str,
+    travel_estimator: TravelEstimator,
 ) -> None:
     """Shows clickable suggestions near the last stop."""
     stops = day_plan.stops
@@ -520,7 +531,7 @@ def _render_suggestions(
 
     st.caption(f"Suggestions near {reference.name} (straight-line, closest first)")
     for i, poi in enumerate(neighbours):
-        distance = _format_distance(distance_between_pois(reference, poi))
+        distance = _format_distance(travel_estimator(reference, poi).distance_m)
         in_plan = " · already in plan" if poi in stops else ""
         st.button(
             f"⭐ {poi.name} ({poi.kind}) — {distance}{in_plan}",
@@ -530,13 +541,14 @@ def _render_suggestions(
         )
 
 
-def _build_export_day_plan() -> ExportDayPlan:
+def _build_export_day_plan(travel_estimator: TravelEstimator) -> ExportDayPlan:
     return ExportDayPlan(
         {
             ExportFormat.PDF: PdfExporter(),
             ExportFormat.CSV: CsvExporter(),
             ExportFormat.EXCEL: ExcelExporter(),
-        }
+        },
+        travel_estimator,
     )
 
 
@@ -583,6 +595,7 @@ def render_day_planner(
     day_plan: DayPlan,
     exploration_result: ExplorationResult,
     *,
+    travel_estimator: TravelEstimator,
     key_prefix: str = DEFAULT_KEY_PREFIX,
     export_day_plan: ExportDayPlan | None = None,
 ) -> pd.DataFrame:
@@ -603,12 +616,12 @@ def render_day_planner(
     if flash:
         st.error(flash)
 
-    _render_stops(day_plan, key_prefix)
+    _render_stops(day_plan, travel_estimator, key_prefix)
 
     places = exploration_result.pois
     has_places = places is not None and len(places) > 0
     if has_places:
-        _render_suggestions(day_plan, exploration_result, key_prefix)
+        _render_suggestions(day_plan, exploration_result, key_prefix, travel_estimator)
 
     st.markdown("**Add a stop**")
     if has_places:
@@ -616,9 +629,9 @@ def render_day_planner(
     else:
         st.info("The current selection contains no places to add.")
 
-    _render_export(
-        day_plan,
-        key_prefix,
-        export_day_plan if export_day_plan is not None else _build_export_day_plan(),
-    )
-    return day_plan_table(day_plan)
+    if export_day_plan is None:
+        export_day_plan = _build_export_day_plan(travel_estimator)
+
+    _render_export(day_plan, key_prefix, export_day_plan)
+
+    return day_plan_table(day_plan, travel_estimator)

@@ -5,6 +5,7 @@ from typing import Protocol
 
 from berlin_day_planner.day_planning.application.export_rows import StopRow, build_rows
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
+from berlin_day_planner.day_planning.domain.travel import TravelEstimator
 
 _MEDIA_TYPES = {
     "csv": "text/csv",
@@ -43,8 +44,13 @@ class ExportedFile:
 class ExportDayPlan:
     """Use case: pick the exporter for the requested format and run it."""
 
-    def __init__(self, exporters: Mapping[ExportFormat, DayPlanExporter]) -> None:
+    def __init__(
+        self,
+        exporters: Mapping[ExportFormat, DayPlanExporter],
+        estimator: TravelEstimator,
+    ) -> None:
         self._exporters = dict(exporters)
+        self.estimator = estimator
 
     @property
     def available_formats(self) -> list[ExportFormat]:
@@ -56,5 +62,9 @@ class ExportDayPlan:
         exporter = self._exporters.get(fmt)
         if exporter is None:
             raise ValueError(f"No exporter registered for format: {fmt.value}")
-        content = exporter.export(build_rows(plan))
+        if self.estimator is None:
+            raise ValueError(
+                "No TravelEstimator for time and distance calcualtion registered"
+            )
+        content = exporter.export(build_rows(plan, self.estimator))
         return ExportedFile(content, f"day_plan.{fmt.extension}", fmt.media_type)

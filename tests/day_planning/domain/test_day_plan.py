@@ -6,7 +6,6 @@ import pytest
 
 from berlin_day_planner.data_preparation.domain.poi import POI
 from berlin_day_planner.day_planning.domain.day_plan import DayPlan
-from berlin_day_planner.day_planning.domain.distance import distance_between_pois
 
 
 def test_init_day_plan(day_plan: DayPlan, bar_poi: POI) -> None:
@@ -74,17 +73,6 @@ def test_reorder(day_plan_2_stops: DayPlan, bar_poi: POI, park_poi: POI) -> None
     # Check that poi actually is in the DayPlan.stops
     with pytest.raises(ValueError):
         day_plan_2_stops.reorder(park_poi, 1)
-
-
-def test_distance_between_pois_returns_approximate_meters() -> None:
-    south = POI("node", "1", "South", "test", lat=52.500, lon=13.400)
-    north = POI("node", "2", "North", "test", lat=52.501, lon=13.400)
-
-    distance = distance_between_pois(south, north)
-
-    assert distance == pytest.approx(111.2, abs=1.0)
-    with pytest.raises(TypeError):
-        distance_between_pois(south, "Not a POI")  # type:ignore
 
 
 # def test_add_route(route):

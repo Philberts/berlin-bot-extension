@@ -1,11 +1,15 @@
 from berlin_day_planner.day_planning.application.ports import ExportFormat
+from berlin_day_planner.day_planning.infrastructure.straight_line_estimator import (
+    StraightLineEstimator,
+)
 from berlin_day_planner.day_planning.presentation.streamlit_view import (
     _build_export_day_plan,
 )
 
 
 def test_streamlit_view_builds_working_exporters(day_plan_2_stops) -> None:
-    export_day_plan = _build_export_day_plan()
+    straight_estimator = StraightLineEstimator()
+    export_day_plan = _build_export_day_plan(straight_estimator)
 
     assert set(export_day_plan.available_formats) == set(ExportFormat)
 

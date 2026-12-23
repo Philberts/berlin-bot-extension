@@ -11,6 +11,9 @@ from shapely.geometry import Point
 from types import SimpleNamespace
 
 from berlin_day_planner.data_preparation.domain.poi import POI
+from berlin_day_planner.day_planning.infrastructure.straight_line_estimator import (
+    StraightLineEstimator,
+)
 from berlin_day_planner.day_planning.presentation.streamlit_view import (
     get_session_day_plan,
     render_day_planner,
@@ -40,5 +43,9 @@ selection = SimpleNamespace(
     )
 )
 
-table = render_day_planner(get_session_day_plan(), selection)
+table = render_day_planner(
+    get_session_day_plan(),
+    selection,
+    travel_estimator=StraightLineEstimator(),
+)
 st.dataframe(table)  # what the chat assistant would receive

@@ -13,8 +13,8 @@ from berlin_day_planner.day_planning.infrastructure.exporters import (
 
 def stop_rows() -> list[StopRow]:
     return [
-        StopRow(1, "Café Einstein Stammhaus", "cafe", 52.5014, 13.3427, None),
-        StopRow(2, "Tempelhofer Feld", "park", 52.4730, 13.4039, 4800),
+        StopRow(1, "Café Einstein Stammhaus", "cafe", 52.5014, 13.3427, None, None),
+        StopRow(2, "Tempelhofer Feld", "park", 52.4730, 13.4039, 4800, 104),  # 104 min
     ]
 
 
@@ -33,8 +33,17 @@ def test_csv_exporter_writes_headers_and_rows_with_utf8_bom() -> None:
         "52.5014",
         "13.3427",
         "",
+        "",
     ]
-    assert rows[2] == ["2", "Tempelhofer Feld", "park", "52.473", "13.4039", "4800"]
+    assert rows[2] == [
+        "2",
+        "Tempelhofer Feld",
+        "park",
+        "52.473",
+        "13.4039",
+        "4800",
+        "104",
+    ]
 
 
 def test_excel_exporter_writes_day_plan_sheet() -> None:
@@ -51,6 +60,7 @@ def test_excel_exporter_writes_day_plan_sheet() -> None:
         52.5014,
         13.3427,
         None,
+        None,
     )
     assert tuple(cell.value for cell in list(sheet.iter_rows())[2]) == (
         2,
@@ -59,6 +69,7 @@ def test_excel_exporter_writes_day_plan_sheet() -> None:
         52.473,
         13.4039,
         4800,
+        104,
     )
 
 
