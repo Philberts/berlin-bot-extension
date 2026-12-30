@@ -1,0 +1,5 @@
+osm_type;osm_id;name;lat;lon;addr:postcode;kind;opening_hours;wheelchair;lgbtq
+node;1;Bar A;52.50;13.42;10999;bar;Mo-Fr 18:00-02:00;yes;primary
+node;2;Cafe <B>;52.501;13.421;;"cafe;bar";;no;welcome
+way;3;;52.495;13.415;10999;museum;Tu-Su 10:00-18:00;;
+node;4;Far away;53.00;14.00;;bar;;;primary
