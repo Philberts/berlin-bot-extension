@@ -14,7 +14,7 @@ from berlin_day_planner.map_exploration.application.map_explorer import (
 from berlin_day_planner.map_exploration.domain.map_selection import (
     MapSelection,
 )
-from berlin_day_planner.map_exploration.presentation.folium_map import build_map
+from berlin_day_planner.map_exploration.infrastructure.folium_map import build_map
 
 
 def render_map_exploration(pdict, prepare_source, download_date, overlays=()):
