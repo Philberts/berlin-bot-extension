@@ -40,3 +40,19 @@
 | `day_planner_distance` (old function; straight-line adapter implementation) | `day_planning/infrastructure/straight_line_estimator.py` | No — `StraightLineEstimator` implements `TravelEstimator`; uses `pyproj` to transform coordinates and calculates straight-line distance and estimated walking duration. |
 |`day_plan_table`|`day_planning/presentation/`day_plan_table.py|**No**, it is for the ChatAssistant. Just reads out the DayPlan object and formats it.|
 |`render_day_planner`|`day_planning/presentation`/streamlit_view.py| **Yes, mixes UI and domain logic.** This function **implicitly** holds the methods to `add` and  `reset` the dayplan. There is need for a DayPlan class that takes these responsibilities in `day_planning/domain/`day_plan.py. Besides that, the actual UI-Widget of the day_planner should go to files stated in the previous cell.|
+
+## Map Exploration
+
+
+
+| Function / module | Target file | Split needed? |
+|---|---|---|
+| `filter_category`, `category_options` | `map_exploration/domain/filters.py` | **No**, pandas only (already moved). |
+| `aggregate`: counting points per area | `map_exploration/domain/indicator.py` (`calculate_indicator`, `Indicator`) | **No**, only the pandas counting is kept. The area calculation (`area_km2` via `to_crs`) and the per-resident indicators are removed, because map exploration only counts POIs. |
+| `make_map`: point map with clusters | `map_exploration/infrastructure/folium_map.py` (`build_map`) | **No**, Folium only; the choropleth and heatmap map types are dropped. |
+| `make_streamlit_app`: menus (data source, category, area unit) | `map_exploration/presentation/streamlit_view.py` (`render_map_selection`,   `render_map_exploration`) | **Yes**, `make_streamlit_app` mixes layers; the widgets now build a `MapSelection`. |
+| `make_streamlit_app`: calls to filter and aggregate | `map_exploration/application/map_explorer.py` (`MapExplorer.explore`) | **Yes**, orchestration moves from the page into the use case. |
+| `make_streamlit_app`: key figures (ranking, areas without POIs, top 3) | `map_exploration/domain/indicator.py` (`ranking`, `top`, `areas_without_pois`) | **Yes**, business logic moves to domain. |
+| `make_streamlit_app`: data table | `map_exploration/domain/poi_details.py` (`poi_details`) | **Yes**, building the table moves to the domain. |
+| `make_streamlit_app`: `st_folium`, metrics, CSV download, quality expander, attribution | `map_exploration/presentation/streamlit_view.py` (`render_results`) | **Yes**, only the display part stays in the interface. |
+| `make_streamlit_app`: check that the source file exists | `map_exploration/presentation/streamlit_view.py` (`render_map_exploration`) | **Yes**, stays in the interface (for now; it is file access, so it could move to a repository adapter later). |
