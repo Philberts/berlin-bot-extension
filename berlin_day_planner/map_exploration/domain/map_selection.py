@@ -14,6 +14,6 @@ class MapSelection:
     area_key: str                        # "PLZ" or "Bezirk"
     category: str = "All"                # e.g. "bar", "All" = no filter
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.area_key not in AREA_KEYS:
             raise ValueError("Unknown area key: " + str(self.area_key))

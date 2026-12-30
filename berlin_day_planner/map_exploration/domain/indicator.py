@@ -31,7 +31,7 @@ class Indicator:
         return int((self.table["count"] == 0).sum())
 
 
-def calculate_indicator(points, areas, area_key) -> Indicator:
+def calculate_indicator(points: pd.DataFrame, areas: pd.DataFrame, area_key: str) -> Indicator:
     """Count POIs per area."""
     counts = points.groupby(area_key).size().rename("count").reset_index()
 
