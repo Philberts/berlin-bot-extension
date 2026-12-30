@@ -8,14 +8,20 @@ from berlin_day_planner.map_exploration.application.map_explorer import (
 from berlin_day_planner.map_exploration.domain.map_selection import (
     MapSelection,
 )
-from berlin_day_planner.map_exploration.presentation.folium_map import (
+from berlin_day_planner.map_exploration.infrastructure.folium_map import (
     build_map,
 )
+from berlin_day_planner.map_exploration.infrastructure.fake_poi_repository import (
+    FakePoiRepository,
+    sample_pois,
+)
+
+CATEGORY_COLUMNS = {"LGBTQ+ places": "kind", "Culture": "kind"}
 
 
 @pytest.fixture
-def result(points, plz, districts):
-    explorer = MapExplorer(points, plz, districts, category_column="kind")
+def result():
+    explorer = MapExplorer(FakePoiRepository(), CATEGORY_COLUMNS)
     return explorer.explore(MapSelection("LGBTQ+ places", "PLZ"))
 
 
@@ -73,10 +79,9 @@ def test_lgbtq_positive_places_get_a_rainbow_heart(result):
     ]
 
 
-def test_source_without_lgbtq_tags_has_no_rainbow_hearts(points, plz, districts):
-    explorer = MapExplorer(
-        points.drop(columns="lgbtq"), plz, districts, category_column="kind"
-    )
+def test_source_without_lgbtq_tags_has_no_rainbow_hearts():
+    repository = FakePoiRepository(pois={"Culture": sample_pois().drop(columns="lgbtq")})
+    explorer = MapExplorer(repository, CATEGORY_COLUMNS)
     result = explorer.explore(MapSelection("Culture", "PLZ"))
 
     assert _heart_classes(build_map(result)) == ["heart"] * 4
