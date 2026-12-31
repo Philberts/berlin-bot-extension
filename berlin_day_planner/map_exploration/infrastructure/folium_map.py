@@ -1,10 +1,15 @@
 """Draw an ExplorationResult as a Folium point map."""
 
 import html
+from collections.abc import Iterable
 
 import folium
 import pandas as pd
 from folium.plugins import MarkerCluster
+
+from berlin_day_planner.map_exploration.application.map_explorer import (
+    ExplorationResult,
+)
 
 BERLIN_CENTER = (52.52, 13.40)
 
@@ -34,7 +39,8 @@ POPUP_FIELDS = [
 ]
 
 
-def build_map(result, overlays=(), center=BERLIN_CENTER, zoom=10) -> folium.Map:
+def build_map(result: ExplorationResult, overlays: Iterable[folium.MacroElement] = (),
+    center: tuple[float, float] = BERLIN_CENTER, zoom: int = 10,) -> folium.Map:
     """Point map: one clustered marker per POI.
     Hovering a marker shows the name; clicking it opens a popup with the details.
     overlays: extra Folium layers drawn on top, e.g. a route from day_planning.
@@ -59,7 +65,7 @@ def build_map(result, overlays=(), center=BERLIN_CENTER, zoom=10) -> folium.Map:
     return m
 
 
-def _poi_name_html(poi) -> str:
+def _poi_name_html(poi: pd.Series) -> str:
     """POI name, HTML-escaped (tooltips and popups render HTML)."""
     name = poi.get("name")
     return "(no name)" if pd.isna(name) else html.escape(str(name))
@@ -75,7 +81,7 @@ def _heart_icon(rainbow: bool) -> folium.DivIcon:
     )
 
 
-def _popup_html(poi) -> str:
+def _popup_html(poi: pd.Series) -> str:
     lines = ["<b>" + _poi_name_html(poi) + "</b>"]
 
     for column, label in POPUP_FIELDS:

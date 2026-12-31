@@ -2,6 +2,8 @@
 
 import pandas as pd
 
+from collections.abc import Iterable
+
 from berlin_day_planner.map_exploration.application.ports import (
     SourceNotAvailableError,
     UnknownSourceError,
@@ -40,7 +42,8 @@ class FakePoiRepository:
     unavailable: source labels that are configured but have no data (not downloaded)
     """
 
-    def __init__(self, pois=None, areas=None, unavailable=()):
+    def __init__(self, pois: dict[str, pd.DataFrame] | None = None,
+                 areas: dict[str, pd.DataFrame] | None = None, unavailable: Iterable[str]=(),) -> None:
         self._pois = pois if pois is not None else {"LGBTQ+ places": sample_pois()}
         self._areas = areas if areas is not None else sample_areas()
         self._unavailable = set(unavailable)
