@@ -79,3 +79,8 @@ class MapExplorer:
         if source_label not in self._category_columns:
             raise UnknownSourceError("Unknown data source: " + str(source_label))
         return self._category_columns[source_label]
+
+    def quality_report(self, source_label: str):
+        """Return the data quality report for the selected source."""
+
+        return self._repository.get_quality_report(source_label)

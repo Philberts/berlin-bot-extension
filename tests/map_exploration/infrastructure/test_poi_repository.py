@@ -69,3 +69,9 @@ def test_get_pois_has_the_same_columns_as_the_fake(repository: PreparedSourcePoi
 def test_get_pois_missing_file_raises(repository: PreparedSourcePoiRepository):
     with pytest.raises(SourceNotAvailableError):
         repository.get_pois("Culture")
+
+def test_get_prepared_source_reuses_cached_result(repository):
+    first = repository.get_prepared_source("LGBTQ+ places")
+    second = repository.get_prepared_source("LGBTQ+ places")
+
+    assert first is second

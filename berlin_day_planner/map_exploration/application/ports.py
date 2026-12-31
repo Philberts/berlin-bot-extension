@@ -16,3 +16,7 @@ class PoiRepository(Protocol):
     def get_areas(self, area_key: str) -> pd.DataFrame:
         """All areas of one unit, one column <area_key> ("PLZ" or "Bezirk")."""
         ...
+
+    def get_quality_report(self, source_label: str):
+        """Return the quality report for one prepared data source."""
+        ...

@@ -43,3 +43,16 @@ def test_pois_in_area_without_pois(points):
     result = pois_in_area(points, "PLZ", 12043)
 
     assert result.empty
+
+def test_details_include_lgbtq_group_columns(points):
+    details = poi_details(points, category_column="kind", area_key="PLZ")
+
+    for column in (
+        "lgbtq:lesbian",
+        "lgbtq:gay",
+        "lgbtq:queer",
+        "lgbtq:trans",
+        "lgbtq:bi",
+    ):
+        if column in points.columns:
+            assert column in details.columns

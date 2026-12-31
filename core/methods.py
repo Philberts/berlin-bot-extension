@@ -11,7 +11,9 @@ from streamlit_folium                import st_folium
 from pathlib import Path
 
 import core.HelperTools              as ht
-import core.chat                     as chat
+from berlin_day_planner.chat_assistant.presentation.streamlit_view import (
+    render_chat,
+)
 from config                          import pdict as CFG      # only for CRS and thresholds
 
 from berlin_day_planner.data_preparation.infrastructure.data_loader import (
@@ -31,6 +33,9 @@ from berlin_day_planner.map_exploration.domain.filters import (
     filter_category,
 )
 
+from berlin_day_planner.map_exploration.domain.map_selection import (
+    MapSelection,
+)
 
 # =============================================================================
 # 1) Loading
@@ -261,7 +266,13 @@ def render_day_planner(pdict):
 
 
 @ht.timer
-def make_streamlit_app(pdict, df_residents):
+def make_streamlit_app(
+    pdict,
+    df_residents,
+    chat_assistant_factory,
+    map_explorer,
+):
+
     """Makes Streamlit App: OSM data of Berlin, controlled by pull-down menus"""
     st.set_page_config(page_title="OpenStreetMap Berlin", layout="wide")
     st.markdown(
@@ -269,6 +280,20 @@ def make_streamlit_app(pdict, df_residents):
         <style>
         [data-testid="stAppViewContainer"] {
             background: linear-gradient(135deg, #fffafa 0%, #fff5f7 55%, #fdf1f5 100%);
+        }
+
+        [data-testid="stAppViewContainer"] {
+        color: #4a3b40 !important;
+        }
+
+        [data-testid="stAppViewContainer"] h1,
+        [data-testid="stAppViewContainer"] h2,
+        [data-testid="stAppViewContainer"] h3,
+        [data-testid="stAppViewContainer"] p,
+        [data-testid="stAppViewContainer"] label,
+        [data-testid="stAppViewContainer"] [data-testid="stMetricLabel"],
+        [data-testid="stAppViewContainer"] [data-testid="stMetricValue"] {
+        color: #4a3b40 !important;
         }
 
         [data-testid="stSidebar"] {
@@ -343,6 +368,13 @@ def make_streamlit_app(pdict, df_residents):
     if pts_f.empty:
         st.warning("No objects for this selection.")
         return
+    selection = MapSelection(
+    source_label=src,
+    area_key=key,
+    category=cat,
+    )
+    exploration_result = map_explorer.explore(selection)
+    quality_report = map_explorer.quality_report(src)
     residents = residents_by_area(df_residents, plz, dis, key)
     agg       = aggregate(pts_f, areas, key, ind, residents)
 
@@ -373,7 +405,11 @@ def make_streamlit_app(pdict, df_residents):
     with st.expander("Data quality"):
         st.dataframe(quality, hide_index=True)
 
-    # ---- Chat assistant (LLM) - provided, see core/chat.py -------------------
     # Needs the variables src, cat, area_label, ind, mtype, key, pts_f, agg, quality from your code above.
-    ctx = chat.build_context(src, cat, area_label, ind, mtype, key, pts_f, agg, quality, day_plan)
-    chat.render_chat(ctx, pdict)
+    render_chat(
+    exploration_result=exploration_result,
+    quality_report=quality_report,
+    pdict=pdict,
+    chat_assistant_factory=chat_assistant_factory,
+    day_plan=day_plan,
+    )
