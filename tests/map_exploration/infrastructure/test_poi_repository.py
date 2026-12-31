@@ -9,7 +9,7 @@ from berlin_day_planner.data_preparation.application.data_preparator import Data
 from berlin_day_planner.data_preparation.infrastructure.data_loader import load_areas
 from berlin_day_planner.map_exploration.application.ports import SourceNotAvailableError
 from berlin_day_planner.map_exploration.infrastructure.fake_poi_repository import sample_pois
-from berlin_day_planner.map_exploration.infrastructure.poi_repository import PreparedSourcePoiRepository  # (not implemented yet)
+from berlin_day_planner.map_exploration.infrastructure.poi_repository import PreparedSourcePoiRepository
 
 
 DATA_DIR = Path(__file__).parents[2] / "data" / "map_exploration"
