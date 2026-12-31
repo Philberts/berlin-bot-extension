@@ -3,57 +3,59 @@
 The only module of this context that imports Streamlit.
 Not wired into the app yet, see README.md (TODO after merge).
 """
-from pathlib import Path
 
+from collections.abc import Callable, Iterable
+
+import folium
+import pandas as pd
 import streamlit as st
 from streamlit_folium import st_folium
 
 from berlin_day_planner.map_exploration.application.map_explorer import (
+    ExplorationResult,
     MapExplorer,
 )
+from berlin_day_planner.map_exploration.application.ports import SourceNotAvailableError
 from berlin_day_planner.map_exploration.domain.map_selection import (
     MapSelection,
 )
 from berlin_day_planner.map_exploration.infrastructure.folium_map import build_map
 
 
-def render_map_exploration(pdict, prepare_source, download_date, overlays=()):
-    """Whole map exploration page. Returns the ExplorationResult (for the chat) or None (if the data file of the source is missing).
-    prepare_source and download_date come from data_preparation.
+def render_map_exploration(explorer: MapExplorer, pdict: dict, quality_for: Callable[[str], pd.DataFrame],
+    download_date: Callable[[str], str], overlays: Iterable[folium.MacroElement] = (),) -> ExplorationResult | None:
+    """Whole map exploration page. Returns the ExplorationResult (for the chat),
+    or None if the data of the chosen source has not been downloaded yet.
+    explorer, quality_for and download_date are created by the composition root.
     """
     visible = [k for k, v in pdict["sources"].items() if v.get("show", True)]
     source_label = st.sidebar.selectbox("Data source", visible)
-    source = pdict["sources"][source_label]
-    source_path = Path(pdict["data_dir"]) / source["file"]
 
-    if not source_path.exists():
+    try:
+        selection = render_map_selection(pdict, source_label, explorer)
+        result = explorer.explore(selection)
+    except SourceNotAvailableError:
         st.error(
-            "File " + str(source_path) + " not found. Run:  "
+            "No data for " + source_label + ". Run:  "
             'python download_osm.py "' + source_label + '"'
         )
         return None
 
-    points, plz, districts, quality = prepare_source(source_label, pdict)
-
-    explorer = MapExplorer(points, plz, districts, source["subcat"])
-    selection = render_map_selection(pdict, source_label, explorer)
-    result = explorer.explore(selection)
-
-    if result.pois.empty:
+    if not result.has_pois:
         st.warning("No places for this selection.")
         return result
 
-    render_results(result, quality, download_date(pdict, source_label), overlays)
+    render_results(result, quality_for(source_label), download_date(source_label), overlays)
     return result
 
 
-def render_map_selection(pdict, source_label, explorer) -> MapSelection:
+def render_map_selection(pdict: dict, source_label: str, explorer: MapExplorer) -> MapSelection:
     """Sidebar menus -> MapSelection."""
     subcat = pdict["sources"][source_label]["subcat"]
 
     category = st.sidebar.selectbox(
         "Category filter (" + subcat + ")",
-        ["All"] + explorer.category_options(pdict["top_n_category"]),
+        ["All"] + explorer.category_options(source_label, pdict["top_n_category"]),
         key="cat_" + source_label,
     )
 
@@ -66,7 +68,8 @@ def render_map_selection(pdict, source_label, explorer) -> MapSelection:
     )
 
 
-def render_results(result, quality, downloaded, overlays=()):
+def render_results(result: ExplorationResult, quality: pd.DataFrame, downloaded: str,
+    overlays: Iterable[folium.MacroElement] = (),) -> None:
     """Key figures, map, top areas, POI list with CSV download, quality report."""
     key = result.indicator.area_key
     top = result.indicator.top(3)
