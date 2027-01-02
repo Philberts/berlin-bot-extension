@@ -40,11 +40,12 @@ class DataPreparator:
 
         for row in points.itertuples(index=False):
             kind = getattr(row, "kind", None)
-            poi = POI(
+
+            poi = POI.create(
                 osm_type=str(row.osm_type),
                 osm_id=str(row.osm_id),
-                name=str(row.name) if pd.notna(row.name) else "Unnamed place",
-                kind=str(kind) if pd.notna(kind) else "",
+                name=str(row.name) if pd.notna(row.name) else None,
+                kind=str(kind) if pd.notna(kind) else None,
                 lat=float(row.lat),
                 lon=float(row.lon),
             )
