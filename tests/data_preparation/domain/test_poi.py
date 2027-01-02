@@ -62,3 +62,75 @@ def test_poi_attributes_are_immutable(poi, attribute, new_value):
     """Reject modifications to any POI attribute."""
     with pytest.raises(FrozenInstanceError):
         setattr(poi, attribute, new_value)
+
+def test_create_poi_preserves_valid_attributes(poi):
+    """Preserve all attributes when valid values are provided."""
+    result = POI.create(
+        osm_type="node",
+        osm_id="12345",
+        name="Berlin Cafe",
+        kind="cafe",
+        lat=52.48,
+        lon=13.44,
+    )
+
+    assert result == poi
+
+
+def test_create_poi_with_missing_name():
+    """Use a default name when the original name is missing."""
+    result = POI.create(
+        osm_type="node",
+        osm_id="12345",
+        name=None,
+        kind="cafe",
+        lat=52.48,
+        lon=13.44,
+    )
+
+    assert result.name == "Unnamed place"
+    assert result.kind == "cafe"
+
+
+def test_create_poi_with_missing_kind():
+    """Use an empty category when the original kind is missing."""
+    result = POI.create(
+        osm_type="node",
+        osm_id="12345",
+        name="Berlin Cafe",
+        kind=None,
+        lat=52.48,
+        lon=13.44,
+    )
+
+    assert result.name == "Berlin Cafe"
+    assert result.kind == ""
+
+
+def test_create_poi_with_missing_name_and_kind():
+    """Apply both fallback rules independently."""
+    result = POI.create(
+        osm_type="node",
+        osm_id="12345",
+        name=None,
+        kind=None,
+        lat=52.48,
+        lon=13.44,
+    )
+
+    assert result.name == "Unnamed place"
+    assert result.kind == ""
+
+
+def test_create_poi_preserves_osm_identity():
+    """Missing descriptive attributes must not affect OSM identity."""
+    result = POI.create(
+        osm_type="way",
+        osm_id="12345",
+        name=None,
+        kind=None,
+        lat=52.48,
+        lon=13.44,
+    )
+
+    assert result.place_id == "way:12345"
