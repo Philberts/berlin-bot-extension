@@ -1,12 +1,11 @@
-
 """Domain model for OpenStreetMap points of interest."""
 
 from dataclasses import dataclass
 
 
-@dataclass
+@dataclass(frozen=True)
 class POI:
-    """Represent an OpenStreetMap point of interest."""
+    """Represent an immutable OpenStreetMap point of interest."""
 
     osm_type: str
     osm_id: str
